@@ -16,7 +16,7 @@ pnpm add --save @vvi/ripple
 yarn add --save @vvi/ripple
 ```
 
-## 使用
+## 说明
 
 > [!Note]
 >

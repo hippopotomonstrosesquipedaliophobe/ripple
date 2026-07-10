@@ -6,10 +6,10 @@
  * @copyright 2026 ©️ MrMudBean
  * @since 2026-01-22 03:03
  * @version 2.0.0-alpha.0
- * @lastModified 2026-07-05 18:31
+ * @lastModified 2026-07-09 17:07
  */
 
-import { loggerMiddleware, StateManager, type Reducer } from '@vvi/state';
+import { loggerMiddleware, StateManager } from '@vvi/state';
 import { BuildBackground } from './class-build-background';
 import { ElementEnvironment } from './class-element-environment';
 import { EventAction } from './class-event-action';
@@ -21,6 +21,7 @@ import { RippleGl } from './class-webgl';
 import { defaultData } from './data-default';
 import type { RipplesOptions, RippleState } from './types';
 import { dog } from './dog';
+import type { Reducer } from '@vvi/state';
 
 /**
  * ## 水波动涟漪的效果

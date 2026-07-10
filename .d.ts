@@ -6,8 +6,9 @@
  * @copyright 2026 ©️ Mr.MudBean
  * @since 2026-07-05 17:46
  * @version 1.0.0
- * @lastModified 2026-07-05 18:30
+ * @lastModified 2026-07-09 17:10
  */
+/// <reference types="@rsbuild/core/types" />
 
 /** 扩展 global */
 declare global {
