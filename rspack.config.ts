@@ -6,7 +6,7 @@
  * @copyright 2026 ©️ Mr.MudBean
  * @since 2026-07-09 15:55
  * @version 1.0.0
- * @lastModified 2026-07-09 17:22
+ * @lastModified 2026-07-16 01:20
  */
 
 import { defineConfig } from '@rspack/cli';
@@ -15,7 +15,7 @@ import { rspack } from '@rspack/core';
 
 export default defineConfig({
   entry: {
-    main: './src/training.ts', // 入口 js 文件
+    main: './src/training/main.ts', // 入口 js 文件
   },
   module: {
     rules: [

@@ -1,15 +1,15 @@
 /**
  * @module @vvi/ripple/training
- * @file training.ts
+ * @file main.ts
  * @description _
  * @author Mr.MudBean <Mr.MudBean@outlook.com>
  * @copyright 2026 ©️ Mr.MudBean
  * @since 2026-07-09 16:53
  * @version 1.0.0
- * @lastModified 2026-07-09 17:25
+ * @lastModified 2026-07-16 01:19
  */
 
-import { Ripples } from './class-ripple';
+import { Ripples } from '../class-ripple';
 
 function main() {
   const canvas = document.createElement('canvas');
