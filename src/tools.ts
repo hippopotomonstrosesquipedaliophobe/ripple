@@ -6,7 +6,7 @@
  * @copyright 2026 ©️ MrMudBean
  * @since 2024-12-07 01:36
  * @version 2.0.0-alpha.0
- * @lastModified 2026-07-05 08:32
+ * @lastModified 2026-07-18 18:21
  */
 
 import { isNull, isUndefined } from '@vvi/is';
@@ -64,9 +64,7 @@ export function isPercentage(value: string) {
 }
 
 /**
- *
  * 转换背景的位置为特定的格式
- *
  * @param value
  */
 export function translateBackgroundPosition(value: string): string[] {

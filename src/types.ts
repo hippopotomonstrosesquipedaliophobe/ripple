@@ -3,7 +3,7 @@
  * @file types.ts
  * @since  周二  12/17/2024
  * @description BackgroundRipples 的类型声明文件
- * @lastModified 2026-07-05 08:35
+ * @lastModified 2026-07-19 10:27
  */
 
 /**
@@ -153,7 +153,7 @@ export type RipplesUseOptions = {
 export type RipplesOptions = Partial<RipplesUseOptions>;
 
 /**
- * ## 初始默认值（内部使用）
+ * ## 初始默认值
  */
 export interface RipplesDefaultData {
   /**  默认的图像地址  */

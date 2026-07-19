@@ -66,6 +66,17 @@ ripple.set('rippleOptionKey', value); // 更新原始涟漪状态
 ripple.destroy();
 ```
 
+## 默认值使用
+
+导出了部分默认值：
+
+- `defaultDataKey` （别名 `rippleDefaultDataKey` ）：默认可用值的键集合
+- `defaultImgUrl` （别名 `rippleDefaultImgUrl` ）：默认的图像 URL （ `null` ）
+- `defaultResolution` （别名 `rippleDefaultResolution` ）：默认的波速值 （ `350` ）
+- `defaultDropRadius` （别名 `rippleDefaultDroRadius` ）：默认波动强度（ `12` ）
+- `defaultPerturbation` （别名 `rippleDefaultPerturbation` ）：默认扰动系数（ `0.01` ）
+- `defaultData` （别名 `rippleDefaultData` ）：默认值
+
 ## 状态
 
 此软件包是 `MrMudBean` 生态系统的一部分。

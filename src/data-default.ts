@@ -8,7 +8,7 @@
  * @copyright 2026 ©️ MrMudBean
  * @since 2026-01-22 11:55
  * @version 2.0.0-alpha.0
- * @lastModified 2026-03-25 20:26
+ * @lastModified 2026-07-19 10:19
  */
 
 import type { RipplesDefaultData } from './types';
@@ -45,4 +45,7 @@ export const defaultData: RipplesDefaultData = {
 /**  冷冻执行  */
 Object.freeze(defaultData);
 
-export const defaultDataKey = Object.keys(defaultData) as (keyof RipplesDefaultData)[];
+/** 默认可用值的键集合 */
+export const defaultDataKey = Object.keys(
+  defaultData,
+) as (keyof RipplesDefaultData)[];
