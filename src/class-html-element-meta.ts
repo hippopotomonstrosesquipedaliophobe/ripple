@@ -6,11 +6,10 @@
  * @copyright 2026 ©️ MrMudBean
  * @since 2026-01-21 21:32
  * @version 2.0.0-alpha.0
- * @lastModified 2026-07-05 18:35
+ * @lastModified 2026-10-18 02:09
  */
 
 import type { StateManager } from '@vvi/state';
-import { setStyle } from '@vvi/inline-style';
 import { enArr } from '@vvi/utils';
 import { isEmptyArray } from '@vvi/is';
 import type { ElementEnvironment } from './class-element-environment';
@@ -18,6 +17,7 @@ import type { RippleParam } from './class-param';
 import { isNoneBackGroundColor, isNoneBackgroundImage } from './tools';
 import type { OriginStyle, RippleState } from './types';
 import { dog } from './dog';
+import { setStyle } from '@vvi/browser';
 
 /**
  * ## 渲染的 canvas 及其父级元素数据

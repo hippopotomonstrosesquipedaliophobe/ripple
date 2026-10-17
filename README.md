@@ -1,8 +1,8 @@
 # ripple
 
-[![version](<https://img.shields.io/npm/v/@vvi/ripple.svg?logo=npm&logoColor=rgb(0,0,0)&label=版本号&labelColor=rgb(73,73,228)&color=rgb(0,0,0)>)](https://www.npmjs.com/package/@vvi/ripple) [![issues 提交](<https://img.shields.io/badge/issues-提交-rgb(255,0,63)?logo=github>)](https://github.com/MrMudBean/ripple/issues)
+[![version](<https://img.shields.io/npm/v/@vvi/ripple.svg?logo=npm&logoColor=rgb(0,0,0)&label=版本号&labelColor=rgb(73,73,228)&color=rgb(0,0,0)>)](https://www.npmjs.com/package/@vvi/ripple) [![issues 提交](<https://img.shields.io/badge/issues-提交-rgb(255,0,63)?logo=github>)](https://github.com/gleanings/ripple/issues)
 
-提供一个无 ui 的 ripple 类（由遗弃包 [enr](https://www.npmjs.com/package/enr) 拆分而来）。
+提供一个无 ui 的 ripple 类（由包 [enr](https://www.npmjs.com/package/enr) 拆分而来）。
 
 ## 安装
 

@@ -51,15 +51,15 @@ packageJson = {
     },
   },
   keywords: ['ripple', 'mudbean', 'vvi'],
-  homepage: 'https://npm.lmssee.com/ripple',
+  homepage: 'https://npms.gleanings.cn/ripple',
   dependencies: dependencies,
   bugs: {
-    url: 'https://github.com/MrMudBean/ripple/issues',
+    url: 'https://github.com/gleanings/ripple/issues',
     email: 'Mr.MudBean@outlook.com',
   },
   repository: {
     type: 'git',
-    url: 'git+https://github.com/MrMudBean/ripple.git',
+    url: 'git+https://github.com/gleanings/ripple.git',
   },
   publishConfig: {
     access: 'public',
