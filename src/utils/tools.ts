@@ -1,5 +1,5 @@
 /**
- * @module @enr/tools
+ * @module @vvi/tools
  * @file tools.ts
  * @description 工具
  * @author MrMudBean <Mr.MudBean@outlook.com>

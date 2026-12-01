@@ -15,7 +15,6 @@ const dependencies = packageJson.dependencies;
   'lint-staged',
   'private',
   'dependencies',
-  'packageManager',
   'jja',
   'type',
 ].forEach(key => delete packageJson[key]);
@@ -31,7 +30,7 @@ packageJson = {
   types: dtsPrefix + '/index.d.ts', // 旧版本类型入口
   author: {
     name: '泥豆君',
-    email: 'Mr.MudBean@outlook.com',
+    email: 'MudBean@outlook.com',
     url: 'https://mudbean.cn',
   },
   description: '涟漪实现',
@@ -50,16 +49,16 @@ packageJson = {
       },
     },
   },
-  keywords: ['ripple', 'mudbean', 'vvi'],
+  keywords: ['ripple', 'vvi'],
   homepage: 'https://npms.gleanings.cn/ripple',
   dependencies: dependencies,
   bugs: {
-    url: 'https://github.com/gleanings/ripple/issues',
-    email: 'Mr.MudBean@outlook.com',
+    url: 'https://github.com/hippopotomonstrosesquipedaliophobe/ripple/issues',
+    email: 'MudBean@outlook.com',
   },
   repository: {
     type: 'git',
-    url: 'git+https://github.com/gleanings/ripple.git',
+    url: 'git+https://github.com/hippopotomonstrosesquipedaliophobe/ripple.git',
   },
   publishConfig: {
     access: 'public',

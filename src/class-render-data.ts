@@ -1,18 +1,18 @@
 /**
- * @module @enr/class-render-data
+ * @module @vvi/class-render-data
  * @file class-render-data.ts
- * @description 渲染数据类
+ * @description 渲染数据类。该类是渲染前数据仓储，但是低于元素数据
  * @author MrMudBean <Mr.MudBean@outlook.com>
  * @copyright 2026 ©️ MrMudBean
  * @since 2026-01-22 02:56
  * @version 2.0.0-alpha.0
- * @lastModified 2026-07-05 18:33
+ * @lastModified 2026-11-30 14:47
  */
 
-import type { RippleParam } from './class-param';
-import type { ElementMeta } from './class-html-element-meta';
 import { createBezier } from '@vvi/utils';
-import { dog } from './dog';
+import type { ElementMeta } from './class-element-meta';
+import type { RippleParam } from './class-param';
+import { dog } from './utils/dog';
 
 /**
  * ## 原始数据类
@@ -42,7 +42,7 @@ export class RenderData {
   /**  渲染 id  */
   animationFrameId: number = 0;
 
-  /**  缺省背景图时的 id  */
+  /**  缺省背景图时的事件 id  */
   transparentId: number = setTimeout(Boolean);
   /**  绘制进度 (千分制)*/
   private drawProgress: number = 0;
@@ -54,6 +54,9 @@ export class RenderData {
   /** 快速开始 */
   fastIn: (t: number) => number = createBezier(0.2, 0.9, 0.3, 1.0);
 
+  /**
+   *
+   */
   constructor(
     private readonly options: RippleParam,
     private readonly elementMeta: ElementMeta,
@@ -67,7 +70,7 @@ export class RenderData {
   run() {
     //如果当前正处于渐变过程，直接退出，让渐变自己处理当前的状态
     if (this.isTransitioning) return;
-    this.resetDP();
+    this.resetDP(); // 重置进度
     this.isTransitioning = true;
   }
 

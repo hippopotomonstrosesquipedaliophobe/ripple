@@ -1,31 +1,48 @@
 /**
- * @module @enr/class-ripple
+ * @module @vvi/class-ripple
  * @file class-ripple.ts
  * @description ripple 类，整合其他类
  * @author MrMudBean <Mr.MudBean@outlook.com>
  * @copyright 2026 ©️ MrMudBean
  * @since 2026-01-22 03:03
  * @version 2.0.0-alpha.0
- * @lastModified 2026-07-09 17:07
+ * @lastModified 2026-12-01 12:38
  */
 
 import { loggerMiddleware, StateManager } from '@vvi/state';
+import type { Reducer } from '@vvi/state';
 import { BuildBackground } from './class-build-background';
 import { ElementEnvironment } from './class-element-environment';
+import { ElementMeta } from './class-element-meta';
 import { EventAction } from './class-event-action';
-import { ElementMeta } from './class-html-element-meta';
 import { RippleParam } from './class-param';
 import { RenderAction } from './class-render-action';
 import { RenderData } from './class-render-data';
 import { RippleGl } from './class-webgl';
-import { defaultData } from './data-default';
 import type { RipplesOptions, RippleState } from './types';
-import { dog } from './dog';
-import type { Reducer } from '@vvi/state';
+import { defaultData } from './utils/data-default';
+import { dog } from './utils/dog';
 
 /**
  * ## 水波动涟漪的效果
  * 魔改自大佬的[jQuey 代码](https://github.com/sirxemic/jquery.ripples)
+ *
+ * 该类中**大量使用浏览器环境 API**，所以在使用时需注意初始化位置及环境
+ *
+ * **该类并不总是能正常初始化**，在使用时需要使用 `try...catch...` 进行捕捉
+ *
+ * @example
+ * ```ts
+ * import { Ripples } from '@vvi/ripples';
+ *
+ * let ripple;
+ * let canvas = document.querySelector('canvas');
+ * try {
+ *  ripple = new Ripples(canvas);
+ * } catch {
+ *  console.log('未能实例化 Ripple')
+ * }
+ * ```
  */
 export class Ripples {
   /** 状态管理 */
@@ -61,32 +78,65 @@ export class Ripples {
    * @param options 使用参数
    */
   constructor(canvas: HTMLCanvasElement, options?: RipplesOptions) {
-    try {
-      this.element = new ElementEnvironment(canvas);
-    } catch (error) {
-      const msg = '初始化故障';
-      if (dun) {
-        dog.error(msg, error);
+    this.element = this.initialElementEnvironment(canvas); // 初始化元素环境
+    this.options = this.initialRippleParam(options); // 参数初始化
+    this.state = this.initialState(); // 状态管理初始化
+    this.elementMeta = this.initialElementMeta(); // 元数据初始化
+    this.renderData = this.initialRenderData(); // 数据初始化
+    this.buildBackground = this.initialBuildBackground(); // 构建背景初始化
+    this.gl = this.initialGl(); // 初始化 gl
+    {
+      // 这一行为什么没有在初始化的时候配置而是在这里？？？我也不太清楚
+      if (this.options.playingState) {
+        // 插件初始化成功 // ? 什么插件？什么鬼注释
+        this.options.visible = true;
+        this.options.playingState = true;
       }
-      throw new Error(msg);
     }
-    if (dun) {
-      dog('初始化参数', options);
-    }
+    this.renderAction = this.initialRenderAction(); // 渲染动作初始化
+    this.eventAction = this.initialEventAction(); // 事件动作初始化
+    this.sizeChange = this.sizeChange.bind(this);
+    this.afterInitialized(); // 初始化完成后
+  }
+
+  // ---***---***---***--- 初始化部分开始  ---***---***---***---
+
+  /**
+   * ## 初始化使用参数
+   */
+  private initialRippleParam(options?: RipplesOptions) {
+    // 默认参数初始化
     Object.defineProperty(this, 'defaults', {
       value: defaultData,
       writable: false,
       enumerable: true,
       configurable: false,
     });
-    this.options = new RippleParam(options);
-    // 实际上，被监听的那些属性被没有被注入到初始化对象上，可能是 babel 使用转义时显式的将属性的描述符 enumerable 设定成了 false（默认值就是 false）
+
+    return new RippleParam(options);
+  }
+  /**
+   * ## 初始化元素环境
+   */
+  private initialElementEnvironment(
+    canvas: HTMLCanvasElement,
+  ): ElementEnvironment {
+    this.initialized = true;
+    return new ElementEnvironment(canvas);
+  }
+
+  /**
+   * ## 初始化数据
+   */
+  private initialState() {
+    // 实际上，被监听的那些属性并没有被注入到初始化对象上，可能是 babel 使用转义时显式的将属性的描述符 enumerable 设定成了 false（默认值就是 false）
     const initData = {
       ...this.options,
       sizeChange: 0,
       styleChange: 0,
     } as unknown as RippleState;
-    this.state = new StateManager(this.reducer, initData, {
+
+    return new StateManager(this.reducer, initData, {
       middleware: dun ? [loggerMiddleware] : [],
       afterDispatch(action, state) {
         if (dun) {
@@ -96,28 +146,45 @@ export class Ripples {
         }
       },
     });
-    this.elementMeta = new ElementMeta(this.options, this.element, this.state);
-    /** 初始化带 this 指向的重加载回调  */
-    this.renderData = new RenderData(this.options, this.elementMeta); // 数据初始化
-    this.buildBackground = new BuildBackground(
-      this.options,
-      this.elementMeta,
-      this.renderData,
-    );
-    this.gl = new RippleGl(
+  }
+
+  /**
+   * ## 初始化原属元数据
+   */
+  private initialElementMeta() {
+    return new ElementMeta(this.options, this.element, this.state);
+  }
+  /**
+   * ## 初始化渲染数据
+   */
+  private initialRenderData() {
+    return new RenderData(this.options, this.elementMeta);
+  }
+
+  /**
+   * ## 初始化构建背景
+   */
+  private initialBuildBackground() {
+    return new BuildBackground(this.options, this.elementMeta, this.renderData);
+  }
+
+  /**
+   * ## 初始化 gl
+   */
+  private initialGl() {
+    return new RippleGl(
       this.element,
       this.options,
       this.elementMeta,
       this.buildBackground,
     );
-    {
-      if (this.options.playingState) {
-        // 插件初始化成功 // ? 什么插件？什么鬼注释
-        this.options.visible = true;
-        this.options.playingState = true;
-      }
-    }
-    this.renderAction = new RenderAction(
+  }
+
+  /**
+   * ## 初始化渲染动作
+   */
+  private initialRenderAction() {
+    return new RenderAction(
       this.element,
       this.options,
       this.elementMeta,
@@ -125,7 +192,15 @@ export class Ripples {
       this.buildBackground,
       this.gl,
     );
-    this.eventAction = new EventAction(
+  }
+
+  /**
+   * ## 初始化事件动作
+   *
+   * @returns
+   */
+  private initialEventAction() {
+    return new EventAction(
       this.element,
       this.options,
       this.elementMeta,
@@ -134,57 +209,20 @@ export class Ripples {
       this.gl,
       this.renderAction,
     );
-    // 不知道这里为什么要手动绑定图片
-    // this.gl.bindImage();
-    this.state.subscribe({
-      imgUrl: newValue => {
-        if (dun) {
-          dog('哇。订阅消息来的数据耶', newValue);
-        }
-        this.buildBackground.setImage();
-      },
-      // 用户设定的暗黑模式立即通知
-      darkMode: newValue => {
-        if (dun) {
-          dog('哇。订阅消息来的数据耶', newValue);
-        }
-        // 只有在允许渐变且当前绘制下一个位默认背景时才允许立即添加透明纹理
-        if (
-          !this.buildBackground.forbiddenRunSide() &&
-          this.buildBackground.checkIsDefault()
-        ) {
-          this.buildBackground.setTransparentTexture(true);
-        }
-      },
-      /** 尺寸发生变化 */
-      sizeChange: () => {
-        if (dun) {
-          dog('哇。订阅消息来的数据耶', '！这次居然是父级元素的尺寸发生了变化');
-        }
-        this.eventAction.reloadBackground();
-      },
-      /** 父级元素的样式发生变化 */
-      styleChange: () => {
-        if (dun) {
-          dog('哇。订阅消息来的数据耶', '！这次居然是父级元素的样式发生了变化');
-        }
-        this.eventAction.reloadBackground();
-      },
-      playingState: newValue => {
-        if (dun) {
-          dog('哇，订阅来消息了耶！', 'playingState:', newValue);
-        }
-        if (newValue) {
-          this.eventAction.reloadBackground();
-        }
-      },
-    });
-    this.state.subscribeAll(state => console.log(state));
-    this.eventAction.beginWork();
-
-    /// 注册一个当前主题模式的监听系统
-    // window.matchMedia('(prefers-color-scheme: dark)');
   }
+
+  /**
+   * ## 初始化完毕
+   */
+  private afterInitialized() {
+    if (this.initialized) {
+      this.subscribe(); // 订阅状态变化
+      this.state.subscribeAll(state => console.log(state)); // 监听所有状态变化
+      this.eventAction.beginWork(); // 开始工作
+    }
+  }
+
+  // ---***---***---***--- 初始化部分结束  ---***---***---***---
 
   /** 模拟雨滴下落  */
   raindropsFall() {
@@ -231,25 +269,6 @@ export class Ripples {
     this.renderData = null as never;
     this.elementMeta.destroy();
   }
-
-  /**
-   * ## 展示元素
-   *
-   * 暂时不考虑 canvas 的手动显示。仅有涟漪状态的停启
-   */
-  // show() {
-  //   this.elementMeta.showCanvas();
-  // }
-
-  // 该方法并没有被使用
-  /**
-   * ##隐藏元素
-   *
-   * 暂时不考虑 canvas 的手动显示。仅有涟漪状态的停启
-   */
-  // hide() {
-  //   this.elementMeta.hideCanvas(); /// 恢复父级节点的背景样式
-  // }
 
   /** 暂停动画涟漪状态   */
   pause() {
@@ -314,7 +333,71 @@ export class Ripples {
     return this.options[property];
   }
 
-  private readonly reducer: Reducer<RippleState> = (state, action) => {
+  /**
+   * # 订阅数据
+   */
+  private subscribe() {
+    // 不知道这里为什么要手动绑定图片
+    // this.gl.bindImage();
+    this.state.subscribe({
+      imgUrl: newValue => {
+        if (dun) {
+          dog('哇。订阅消息来的数据耶', newValue);
+        }
+        this.buildBackground.setImage();
+      },
+      // 用户设定的暗黑模式立即通知
+      darkMode: newValue => {
+        if (dun) {
+          dog('哇。订阅消息来的数据耶', newValue);
+        }
+        // 只有在允许渐变且当前绘制下一个位默认背景时才允许立即添加透明纹理
+        if (
+          !this.buildBackground.forbiddenRunSide() &&
+          this.buildBackground.checkIsDefault()
+        ) {
+          this.buildBackground.setTransparentTexture(true);
+        }
+      },
+      /** 尺寸发生变化 */
+      sizeChange: () => {
+        if (dun) {
+          dog('哇。订阅消息来的数据耶', '！这次居然是父级元素的尺寸发生了变化');
+        }
+        this.sizeChange();
+        this.eventAction.reloadBackground();
+      },
+      /** 父级元素的样式发生变化 */
+      styleChange: () => {
+        if (dun) {
+          dog('哇。订阅消息来的数据耶', '！这次居然是父级元素的样式发生了变化');
+        }
+        this.sizeChange();
+        this.eventAction.reloadBackground();
+      },
+      playingState: newValue => {
+        if (dun) {
+          dog('哇，订阅来消息了耶！', 'playingState:', newValue);
+        }
+        if (newValue) {
+          this.eventAction.reloadBackground();
+        }
+      },
+    });
+  }
+
+  /**
+   * ## 尺寸发生变化
+   */
+  private sizeChange() {
+    this.element.sizeChange();
+    this.elementMeta.sizeChange();
+  }
+
+  /**
+   * # # 数据更新
+   */
+  private reducer: Reducer<RippleState> = (state, action) => {
     if (dun) {
       dog.type = true;
       dog('数据更新', action);

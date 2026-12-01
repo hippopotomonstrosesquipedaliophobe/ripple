@@ -68,7 +68,7 @@ export default [
         ...globals.browser,
         ...globals.node,
         ...globals.es2025, // 浏览器 + Node +  ES2025 全局
-        dun: boolean,
+        dun: 'readonly',
       },
       // parser: tseslint.parser, // 显式指定 TS 解析器，解决接口不匹配
       parserOptions: {

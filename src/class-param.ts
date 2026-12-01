@@ -1,18 +1,18 @@
 /**
- * @module @enr/class-param
+ * @module @vvi/class-param
  * @file class-param.ts
- * @description 参数类
+ * @description 参数类。该类的优先级最高，与环境值无关
  * @author MrMudBean <Mr.MudBean@outlook.com>
  * @copyright 2026 ©️ MrMudBean
  * @since 2026-01-22 02:40
  * @version 2.0.0-alpha.0
- * @lastModified 2026-07-05 18:34
+ * @lastModified 2026-12-01 12:36
  */
 
 import { isArray, isBoolean, isString, isUndefined } from '@vvi/is';
-import { defaultData } from './data-default';
 import type { ImageCrossOrigin, RippleImgUrl, RipplesOptions } from './types';
-import { dog } from './dog';
+import { defaultData } from './utils/data-default';
+import { dog } from './utils/dog';
 
 /**
  * ## 传入参数
@@ -206,6 +206,14 @@ export class RippleParam {
     this.loadingBackgroundColor = this.getLoadingBg(
       options.loadingBackgroundColor,
     );
+    // {
+    //   // 这一行为什么没有在初始化的时候配置而是在这里？？？我也不太清楚
+    //   if (this.playingState) {
+    //     // 插件初始化成功 // ? 什么插件？什么鬼注释
+    //     this.visible = true;
+    //     this.playingState = true;
+    //   }
+    // }
   }
 
   /**

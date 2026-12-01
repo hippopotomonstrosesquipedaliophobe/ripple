@@ -1,12 +1,12 @@
 /**
- * @module @enr/class-render-action
+ * @module @vvi/class-render-action
  * @file class-render-action.ts
  * @description 渲染动作类
  * @author MrMudBean <Mr.MudBean@outlook.com>
  * @copyright 2026 ©️ MrMudBean
  * @since 2026-01-22 12:07
  * @version 2.0.0-alpha.0
- * @lastModified 2026-07-05 18:33
+ * @lastModified 2026-12-01 15:58
  */
 
 import {
@@ -18,18 +18,18 @@ import {
 } from '@vvi/is';
 import type { BuildBackground } from './class-build-background';
 import type { ElementEnvironment } from './class-element-environment';
-import type { ElementMeta } from './class-html-element-meta';
+import type { ElementMeta } from './class-element-meta';
 import type { RippleParam } from './class-param';
 import type { RenderData } from './class-render-data';
 import type { RippleGl } from './class-webgl';
+import type { DrawImage } from './types';
+import { dog } from './utils/dog';
 import {
   isNoneBackGroundColor,
   isNoneBackgroundImage,
   isPercentage,
   translateBackgroundPosition,
-} from './tools';
-import type { DrawImage } from './types';
-import { dog } from './dog';
+} from './utils/tools';
 
 /**
  * ## 渲染执行类
@@ -63,7 +63,7 @@ export class RenderAction {
     const { options, renderData, buildBackground } = this;
     if (isUndefined(renderData)) return; // 防空
     if (renderData.transparentId) clearTimeout(renderData.transparentId); // 清理栈中未执行的同类型调用，防止多次触发
-    /// 设置下一个循环
+    /// 设置下一个循环（下一次变化，不一定是在下一帧）
     renderData.transparentId = setTimeout(
       () => {
         if (dun) {
@@ -116,8 +116,12 @@ export class RenderAction {
    * 因为第一个背景图出现的总是那么的突兀。现在对第一个渐变判定并单独处理
    */
   fade() {
-    const { renderData, buildBackground, options } = this;
+    const { renderData, buildBackground } = this;
     const { toBeList } = buildBackground;
+
+    if (dun) {
+      dog.type = !1;
+    }
 
     if (isEmptyArray(toBeList)) {
       return this.exitFade('由于缺少当前渲染背景，退出');
@@ -169,10 +173,12 @@ export class RenderAction {
       }
       return this.exitFade('环境值错误');
     }
-    const { width, height } = this.elementMeta.backgroundInfo;
-    canvas.width = width;
-    canvas.height = height;
-    ctx.clearRect(0, 0, width, height);
+    const { backgroundInfo, dpr } = this.elementMeta;
+    const { pixelHeight, pixelWidth, styleHeight, styleWidth } = backgroundInfo;
+    canvas.width = pixelWidth;
+    canvas.height = pixelHeight;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, styleWidth, styleHeight);
     // ctx.globalCompositeOperation = 'destination-over';
     {
       // ctx.globalAlpha = 1 - drawProgress;
@@ -180,8 +186,8 @@ export class RenderAction {
         this.buildBackground.lastDrawImage.resource,
         0,
         0,
-        width,
-        height,
+        styleWidth,
+        styleHeight,
       ); // 绘制上一次的图案
       ctx.globalAlpha = renderData.currentTransparency; // 设置透明度
       /**
@@ -197,18 +203,17 @@ export class RenderAction {
        * 确认该错误是由于在判定 `fadeData.isTransitioning` 为 `true` 造成的第一个待执行项不存在却被设置为新的数组的第一项
        *
        */
-      ctx.drawImage(toBeList[0].resource, 0, 0, width, height);
+      ctx.drawImage(toBeList[0].resource, 0, 0, styleWidth, styleHeight);
     }
 
     ctx.globalAlpha = 1;
     /**  当前渲染项  */
     const currentDrawImage: DrawImage = {
       resource: canvas,
-      width,
-      height,
       kind: 'mix',
       tag: `${buildBackground.lastDrawImage.tag} >> ${toBeList[0].tag}`,
       isDark: this.elementMeta.isDark,
+      ...backgroundInfo,
     };
     buildBackground.currentDrawImage = currentDrawImage;
     // 渲染渐变过程中的纹理
@@ -308,25 +313,23 @@ export class RenderAction {
     /**  背景图的高度  */
     let backgroundHeight: string | number;
 
-    const { width, height } = elementMeta.backgroundInfo || {
-      width: 100,
-      height: 100,
-    };
+    const { pixelWidth, pixelHeight, styleWidth, styleHeight } =
+      elementMeta.backgroundInfo;
     /**  背景图的尺寸  */
     if (backgroundSize === 'cover') {
       const scale = Math.max(
-        container.width / width,
-        container.height / height,
+        container.width / styleWidth,
+        container.height / styleHeight,
       );
-      backgroundWidth = width * scale;
-      backgroundHeight = height * scale;
+      backgroundWidth = styleWidth * scale;
+      backgroundHeight = styleHeight * scale;
     } else if (backgroundSize === 'contain') {
       const scale = Math.min(
-        container.width / width,
-        container.height / height,
+        container.width / styleWidth,
+        container.height / styleHeight,
       );
-      backgroundWidth = width * scale;
-      backgroundHeight = height * scale;
+      backgroundWidth = styleWidth * scale;
+      backgroundHeight = styleHeight * scale;
     } else {
       const _backgroundSize = backgroundSize.split(' ');
       backgroundWidth = _backgroundSize[0] || '';
@@ -346,15 +349,17 @@ export class RenderAction {
       }
 
       if (backgroundWidth === 'auto' && backgroundHeight === 'auto') {
-        backgroundWidth = width;
-        backgroundHeight = height;
+        backgroundWidth = styleWidth;
+        backgroundHeight = styleHeight;
       } else {
         if (backgroundWidth === 'auto') {
-          backgroundWidth = width * (Number(backgroundHeight) / height);
+          backgroundWidth =
+            styleWidth * (Number(backgroundHeight) / styleHeight);
         }
 
         if (backgroundHeight === 'auto') {
-          backgroundHeight = height * (Number(backgroundWidth) / width);
+          backgroundHeight =
+            styleHeight * (Number(backgroundWidth) / styleWidth);
         }
       }
     }
@@ -411,20 +416,16 @@ export class RenderAction {
     }
     /**    */
     rippleGl.renderProgram.uniforms.bottomRight = new Float32Array([
-      rippleGl.renderProgram.uniforms.topLeft[0] +
-        parentNode.clientWidth / backgroundWidth,
+      rippleGl.renderProgram.uniforms.topLeft[0] + styleWidth / backgroundWidth,
       rippleGl.renderProgram.uniforms.topLeft[1] +
-        parentNode.clientHeight / backgroundHeight,
+        styleHeight / backgroundHeight,
     ]);
     /**  canvas 中较大的边  */
-    const maxSide: number = Math.max(
-      element.canvas.width,
-      element.canvas.height,
-    );
+    const maxSide: number = Math.max(pixelWidth, pixelHeight);
 
     rippleGl.renderProgram.uniforms.containerRatio = new Float32Array([
-      element.canvas.width / maxSide,
-      element.canvas.height / maxSide,
+      pixelWidth / maxSide,
+      pixelHeight / maxSide,
     ]);
     if (dun) {
       dog.type = true;
@@ -436,15 +437,16 @@ export class RenderAction {
    */
   draw() {
     /**  渲染数据  */
-    const { element, options, rippleGl } = this;
+    const { options, rippleGl, elementMeta } = this;
     const { gl } = rippleGl;
-    const { canvas: canvasNode } = element;
-
+    const { backgroundInfo } = elementMeta;
+    const { pixelWidth, pixelHeight } = backgroundInfo;
     /** 扰动系数 */
     const { textures, backgroundTexture } = rippleGl;
     const { perturbation } = options;
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-    gl.viewport(0, 0, canvasNode.width, canvasNode.height);
+    //
+    gl.viewport(0, 0, pixelWidth, pixelHeight);
     gl.enable(gl.BLEND);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); // 全量清理
     gl.useProgram(rippleGl.renderProgram.id);
@@ -467,13 +469,13 @@ export class RenderAction {
     gl.uniform1i(rippleGl.renderProgram.locations.samplerBackground, 0);
     gl.uniform1i(rippleGl.renderProgram.locations.samplerRipples, 1);
     rippleGl.drawQuad();
-    gl.disable(gl.BLEND);
+    gl.disable(gl.BLEND); //
   }
   /**
    * ## 更新数据
    */
   update() {
-    const { element, options, rippleGl } = this;
+    const { element, rippleGl, elementMeta } = this;
     const {
       updateProgram,
       textures,
@@ -481,10 +483,11 @@ export class RenderAction {
       bufferWriteIndex,
       bufferReadIndex,
     } = rippleGl;
+    const { backgroundInfo } = elementMeta;
+    const { pixelWidth, pixelHeight } = backgroundInfo;
     const { gl } = element;
-    const { resolution } = options;
     /** 视口设定。官网指出在 canvas 的尺寸变化时需要告知视口  */
-    gl.viewport(0, 0, resolution, resolution);
+    gl.viewport(0, 0, pixelWidth, pixelHeight);
     /**  将给定的 WebGLFramebuffer 绑定到目标
      * - gl.FRAMEBUFFER 收集永远渲染的颜色
      * - this.Framebuffers

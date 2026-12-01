@@ -1,22 +1,26 @@
 /**
- * @module @enr/class-build-background
+ * @module @vvi/class-build-background
  * @file class-build-background.ts
  * @description 构建默认的页面
  * @author MrMudBean <Mr.MudBean@outlook.com>
  * @copyright 2026 ©️ MrMudBean
  * @since 2026-01-22 14:17
  * @version 2.0.0-alpha.0
- * @lastModified 2026-07-05 18:36
+ * @lastModified 2026-12-01 18:20
  */
 
-import { getRandomInt, getRandomString } from '@vvi/utils';
 import { isArray, isEmptyArray, isNull, isString } from '@vvi/is';
-import type { ElementMeta } from './class-html-element-meta';
+import { getRandomInt, getRandomString } from '@vvi/utils';
+import type { ElementMeta } from './class-element-meta';
 import type { RippleParam } from './class-param';
 import type { RenderData } from './class-render-data';
-import { createImageBySrc, extractUrl, isNoneBackGroundColor } from './tools';
 import type { DrawImage } from './types';
-import { dog } from './dog';
+import { dog } from './utils/dog';
+import {
+  createImageBySrc,
+  extractUrl,
+  isNoneBackGroundColor,
+} from './utils/tools';
 
 /**
  * ## 构建背景
@@ -55,9 +59,13 @@ export class BuildBackground {
   private defaultBackgroundCount: number = 1;
   /** 默认背景数据的圆数据 */
   private defaultBackgroundData: {
+    /** 数据列表 */
     list: [number, number, number, number][][];
+    /** 直径 */
     diameter: number;
+    /**  半径 */
     radius: number;
+    /**  晶格数 */
     cells: number;
   };
 
@@ -93,12 +101,11 @@ export class BuildBackground {
     private readonly elementMeta: ElementMeta,
     private readonly renderData: RenderData,
   ) {
-    this.defaultBackgroundData = this.buildCircleData();
+    this.defaultBackgroundData = this.buildCircleData(); // 初始化一个默认的背景图，上来先渲染该图
     /**
      * ## 最后使用的渲染项
      * ~这里其实是第一次渲染的项，但由于该项是直接贴上去的，所以，现在要做一些修整。~
      * ~让第一张背景渲染不那么突兀~
-     *
      */
     this.currentDrawImage = this.lastDrawImage =
       this.createTransparentTexture('first-run');
@@ -111,7 +118,11 @@ export class BuildBackground {
    * - 每次构建新的默认背景图前构建该数据
    */
   private buildCircleData() {
-    if (this.defaultBackgroundCount > 100) this.defaultBackgroundCount = 0; // 计数器无意义
+    if (this.defaultBackgroundCount > 100) {
+      this.defaultBackgroundCount = 0; // 计数器无意义
+    }
+    const { dpr } = this.elementMeta;
+    this.circleData.data.diameter = Math.floor(48 * dpr);
     this.defaultBackgroundCount++; // 更新计数器
     if (dun) {
       dog.type = true;
@@ -122,29 +133,27 @@ export class BuildBackground {
       ...this.circleData.data,
       list: [...this.circleData.data.list],
     };
-    // 防止为单
-    if (data.diameter % 2 !== 0) data.diameter++;
-    /**  宽  */
-    const { diameter: d, list: l } = data;
-    /**  半宽  */
-    const r = d / 2;
-    data.radius = r;
-    data.cells = d ** 2;
-    for (let x = 0; x < d; x++) {
-      l[x] = [];
-      for (let y = 0; y < d; y++) l[x][y] = [0, 0, 0, 0];
+    if (data.diameter & 1) data.diameter++; // 防止为单
+    const { diameter, list } = data;
+    /**  半宽 （半径） */
+    const radius = diameter / 2;
+    data.radius = radius;
+    data.cells = diameter ** 2;
+    for (let x = 0; x < diameter; x++) {
+      list[x] = [];
+      for (let y = 0; y < diameter; y++) list[x][y] = [0, 0, 0, 0];
     }
     if (dun) {
       dog('当前渲染基础晶格，暗夜模式为：', darkMode);
     }
     // 绘制 1 / 8
-    for (let x = 0; x <= r; x++) {
-      for (let y = x; y <= r; y++) {
+    for (let x = 0; x <= radius; x += dpr) {
+      for (let y = x; y <= radius; y += dpr) {
         /**  子项数据  */
-        const column: [number, number, number, number] = l[x][y];
+        const column: [number, number, number, number] = list[x][y];
         /**  当前是否为圈内  */
         const isInCircle =
-          Math.ceil(Math.sqrt(Math.pow(x, 2) + Math.pow(y, 2))) <= r;
+          Math.ceil(Math.sqrt(Math.pow(x, 2) + Math.pow(y, 2))) <= radius;
         /**  色值范围开始  */
         const colorStart = darkMode ? 10 : 255;
         /**  色值范围结束  */
@@ -171,21 +180,32 @@ export class BuildBackground {
         column[2] = noise(); // B
         /**  小于半宽则为圆内 */
         column[3] = getRandomInt(opacityStart, opacityEnd);
+        if (dpr > 1) {
+          for (let i = 0; i < dpr; i++) {
+            for (let j = 0; j < dpr; j++) {
+              if (i == 0 && j == 0) continue;
+              list[x + i][y + j] = [...column];
+            }
+          }
+        }
       }
     }
     // 绘制 1 / 8
-    for (let x = 0; x <= r; x++) for (let y = 0; y <= x; y++) l[x][y] = l[y][x];
+    for (let x = 0; x <= radius; x++)
+      for (let y = 0; y <= x; y++) list[x][y] = list[y][x];
     // 绘制为右上半圆
-    for (let x = r; x < d; x++)
-      for (let y = 0; y <= r; y++) l[x][y] = l[d - x][y];
+    for (let x = radius; x < diameter; x++)
+      for (let y = 0; y <= radius; y++) list[x][y] = list[diameter - x][y];
     // 绘制左下为 3 / 4 圆
-    for (let x = 0; x < r; x++)
-      for (let y = r; y < d; y++) l[x][y] = l[x][d - y];
+    for (let x = 0; x < radius; x++)
+      for (let y = radius; y < diameter; y++)
+        list[x][y] = list[x][diameter - y];
     // 绘制右下为全圆
-    for (let x = r; x < d; x++)
-      for (let y = r; y < d; y++) l[x][y] = l[x][d - y];
-    const k = this.defaultBackgroundCount % d; // 偏移值，让图有动感
-    data.list = [...l.slice(k), ...l.slice(0, k)];
+    for (let x = radius; x < diameter; x++)
+      for (let y = radius; y < diameter; y++)
+        list[x][y] = list[x][diameter - y];
+    const k = this.defaultBackgroundCount % diameter; // 偏移值，让图有动感
+    data.list = [...list.slice(k), ...list.slice(0, k)];
     if (dun) {
       dog.type = true;
     }
@@ -211,8 +231,7 @@ export class BuildBackground {
       dog('当前触发设置默认背景', executeImmediately);
     }
     const { renderData } = this;
-    const { backgroundInfo } = this.elementMeta;
-    const { width, height } = backgroundInfo;
+    const { backgroundInfo, dpr } = this.elementMeta;
     const tag = getRandomString({
       length: 8,
       includeNumbers: true,
@@ -225,11 +244,11 @@ export class BuildBackground {
     //   当前渲染的纹理（下一个）
     this.toBeList.push({
       resource: this.createCanvasElementBySize(),
-      width,
-      height,
       kind: 'default',
       tag,
       isDark: this.elementMeta.isDark,
+      ...backgroundInfo,
+      dpr,
     });
 
     if (executeImmediately) renderData.run(); // 立即执行渐变
@@ -244,12 +263,21 @@ export class BuildBackground {
    */
   private createCanvasElementBySize() {
     const { elementMeta } = this;
-    const { width, height } = elementMeta.backgroundInfo;
+    const { backgroundInfo, dpr } = elementMeta;
+    const { pixelWidth, pixelHeight, styleHeight, styleWidth } = backgroundInfo;
     if (dun) {
-      dog('本次构建的宽度为', width, '高度为', height);
+      dog(
+        '本次构建的宽度为：',
+        pixelWidth,
+        '高度为',
+        pixelHeight,
+        '分辨率为',
+        dpr,
+      );
     }
     /**  构建空的 canvas  */
     const canvas = document.createElement('canvas');
+    /**  构建空的 canvas  */
     const canvasR = document.createElement('canvas');
     /**  执行上下文  */
     const ctx = canvas.getContext('2d');
@@ -257,12 +285,16 @@ export class BuildBackground {
     if (isNull(ctx) || isNull(ctxR)) {
       return canvas;
     }
-    canvas.width = canvasR.width = width || 1;
-    canvas.height = canvasR.height = height || 1;
-    ctx.clearRect(0, 0, width, height); // 清理画布
-    ctxR.clearRect(0, 0, width, height);
+    [canvas, canvasR].forEach(ele => {
+      ele.width = pixelWidth || 1; //  TODO： 这里需要考虑是否需要设置为 1 ？
+      ele.height = pixelHeight || 1; // TODO： 这里需要考虑是否需要设置为 1 ？
+    });
+    [ctx, ctxR].forEach(content => {
+      content.setTransform(dpr, 0, 0, dpr, 0, 0); // 设置缩放比例
+      content.clearRect(0, 0, styleWidth, styleHeight); // 清除画布
+    });
     ctx.globalAlpha = 1;
-    ctx.putImageData(this.createDefault(width, height), 0, 0); // 实际绘制的图
+    ctx.putImageData(this.createDefault(pixelWidth, pixelHeight), 0, 0); // 实际绘制的图
     // TODO： 初始化背景色，这里考虑是否不设定
     // 在暗黑模式下，上一版本默认会初始化为一个大白透明背景，然后转黑，影响用户使用体验
     // ctxR.fillStyle = canvasContext.isDark ? '#44444' : '#999999';
@@ -272,9 +304,9 @@ export class BuildBackground {
      * 这里在设置为 '#fff' 并不受
      */
     ctxR.fillStyle = '#ffffff';
-    ctxR.fillRect(0, 0, width, height);
+    ctxR.fillRect(0, 0, styleWidth, styleHeight);
     // ctxR.globalCompositeOperation = 'copy';
-    ctxR.drawImage(canvas, 0, 0, width || 1, height || 1);
+    ctxR.drawImage(canvas, 0, 0, styleWidth || 1, styleHeight || 1);
     ctxR.globalCompositeOperation = 'source-over';
     return canvasR;
   }
@@ -288,9 +320,10 @@ export class BuildBackground {
    * @param height 元素的高
    */
   private createDefault(width: number, height: number) {
+    const { dpr } = this.elementMeta;
     if (dun) {
       dog.type = false;
-      dog(`构建默认的纹理尺寸：宽 ${width} 高 ${height}`);
+      dog(`构建默认的纹理尺寸：宽 ${width} 高 ${height} 分辨率 ${dpr}`);
     }
     const time = Date.now();
     if (dun) {
@@ -376,19 +409,20 @@ export class BuildBackground {
       }
       return this.setBackgroundColor();
     }
-    const { backgroundInfo } = elementMeta;
-    const { width, height } = backgroundInfo;
-    canvas.width = width;
-    canvas.height = height;
+    const { backgroundInfo, dpr } = elementMeta;
+    const { pixelWidth, pixelHeight, styleWidth, styleHeight } = backgroundInfo;
+    canvas.width = pixelWidth;
+    canvas.height = pixelHeight;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.fillStyle = '#ffffff';
-    ctx.fillRect(0, 0, width, height);
+    ctx.fillRect(0, 0, styleWidth, styleHeight);
     /**  渐变画笔  */
-    const gradient = ctx.createLinearGradient(0, 0, 0, height);
-    colorList.forEach((e, i) =>
-      gradient.addColorStop(i / (colorList.length - 1), e),
-    );
+    const gradient = ctx.createLinearGradient(0, 0, 0, styleHeight);
+    colorList.forEach((e, i) => {
+      gradient.addColorStop(i / (colorList.length - 1), e);
+    });
     ctx.fillStyle = gradient;
-    ctx.fillRect(0, 0, width, height);
+    ctx.fillRect(0, 0, styleWidth, styleHeight);
     if (renderData.isTransitioning && !isEmptyArray(this.toBeList)) {
       /// 当前处于渐变过程，仅保留第一个
       this.toBeList.length = 1;
@@ -401,9 +435,8 @@ export class BuildBackground {
       resource: canvas,
       kind: 'linear-gradient',
       tag: colorList.join('_'),
-      width,
-      height,
       isDark: elementMeta.isDark,
+      ...backgroundInfo,
     });
     if (dun) {
       dog('添加了渐变背景', colorList);
@@ -425,11 +458,12 @@ export class BuildBackground {
     if (!this.checkIsSolidColor()) {
       return this.setTransparentTexture();
     }
-    const { width, height } = elementMeta.backgroundInfo;
+    const { backgroundInfo } = elementMeta;
     const drawColor = this.getNewColor();
     const canvas = this.createCanvasByColor(drawColor);
 
     if (isNull(canvas)) {
+      // 如果没有构建 canvas ，直接设置为透明
       return this.setTransparentTexture();
     }
 
@@ -445,9 +479,8 @@ export class BuildBackground {
       resource: canvas,
       kind: 'background-color',
       tag: drawColor,
-      width,
-      height,
       isDark: elementMeta.isDark,
+      ...backgroundInfo,
     };
     /// 在上面更改了 toBeList 的指向，这里必须使用全新的 fadeData.toBeList
     this.toBeList.push(nestDrawImage);
@@ -461,7 +494,8 @@ export class BuildBackground {
     }
   }
   /**
-   * ## 通过设置设定一个 canvas
+   * ## 通过颜色生成一个离屏渲染的 canvas
+   *
    * @param drawColor
    */
   private createCanvasByColor(drawColor: string): null | HTMLCanvasElement {
@@ -477,14 +511,16 @@ export class BuildBackground {
       }
       return null;
     }
-    const { width, height } = elementMeta.backgroundInfo;
-    canvas.width = width;
-    canvas.height = height;
+    const { backgroundInfo, dpr } = elementMeta;
+    const { pixelWidth, pixelHeight, styleWidth, styleHeight } = backgroundInfo;
+    canvas.width = pixelWidth;
+    canvas.height = pixelHeight;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     // 清理画布
-    ctx.clearRect(0, 0, width, height);
+    ctx.clearRect(0, 0, styleWidth, styleHeight);
     ctx.beginPath();
     ctx.fillStyle = drawColor;
-    ctx.fillRect(0, 0, width, height);
+    ctx.fillRect(0, 0, styleWidth, styleHeight);
     ctx.fill();
     return canvas;
   }
@@ -507,7 +543,7 @@ export class BuildBackground {
     }
     const { options, elementMeta, renderData } = this;
     const { backgroundInfo } = elementMeta;
-    const { width, height } = backgroundInfo;
+    const { styleWidth, styleHeight } = backgroundInfo;
     const newImageSource = this.getNewImage();
     if (dun) {
       dog('当前获取的图像资源为', newImageSource);
@@ -527,8 +563,15 @@ export class BuildBackground {
       return;
     }
     // 从新图像加载纹理。
-    const image = createImageBySrc(newImageSource, width, height);
+    const image = createImageBySrc(newImageSource, styleWidth, styleHeight);
     image.onload = () => {
+      if (image.naturalWidth === 0 || image.naturalHeight === 0) {
+        if (dun) {
+          dog('下载图片失败');
+        }
+        this.setLinearGradient(); // 尝试使用线形进行绘制
+        return;
+      }
       clearTimeout(renderData.transparentId); // 清理默认的渲染透明
       if (dun) {
         dog('当前下载背景图', newImageSource);
@@ -545,8 +588,8 @@ export class BuildBackground {
             .filter(
               e =>
                 e.kind === 'image' &&
-                (Math.abs(e.width - width) > 2 ||
-                  Math.abs(e.height - height) > 2 ||
+                (Math.abs(e.styleWidth - styleWidth) > 2 ||
+                  Math.abs(e.styleHeight - styleHeight) > 2 ||
                   e.tag !== newImageSource),
             ),
         );
@@ -556,11 +599,10 @@ export class BuildBackground {
       }
       this.toBeList.push({
         resource: image,
-        width,
-        height,
         kind: 'image',
         tag: newImageSource,
         isDark: elementMeta.isDark,
+        ...backgroundInfo,
       }); // 设置渐变过去
       if (dun) {
         dog('添加后的列表长度', this.toBeList);
@@ -600,12 +642,12 @@ export class BuildBackground {
     const { options, elementMeta, lastDrawImage } = this;
     const { imgUrl } = options;
     const { backgroundInfo } = elementMeta;
-    const { width, height } = backgroundInfo;
+    const { styleWidth, styleHeight } = backgroundInfo;
     const { tag, kind } = lastDrawImage;
     /**  宽相等  */
-    const widthIsEqual = lastDrawImage.width === width;
+    const widthIsEqual = lastDrawImage.styleWidth === styleWidth;
     /**  高相等  */
-    const heightIsEqual = lastDrawImage.height === height;
+    const heightIsEqual = lastDrawImage.styleHeight === styleHeight;
     /**  尺寸没有变换  */
     const sizeEqual = widthIsEqual && heightIsEqual;
     if (this.checkIsImg()) {
@@ -656,16 +698,15 @@ export class BuildBackground {
    */
   createTransparentTexture(tag: string = ''): DrawImage {
     const { elementMeta } = this;
-    const { width, height } = elementMeta.backgroundInfo;
+    const { backgroundInfo, isDark } = elementMeta;
     return {
       resource:
         this.createCanvasByColor(this.defaultColor) ??
         this.createCanvasElementBySize(),
-      width,
-      height,
       kind: 'background-color',
       tag,
-      isDark: elementMeta.isDark,
+      isDark,
+      ...backgroundInfo,
     };
   }
 

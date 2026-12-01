@@ -1,23 +1,23 @@
 /**
- * @module @enr/class-event-action
+ * @module @vvi/class-event-action
  * @file class-event-action.ts
  * @description 交互事件
  * @author MrMudBean <Mr.MudBean@outlook.com>
  * @copyright 2026 ©️ MrMudBean
  * @since 2026-01-23 01:23
  * @version 2.0.0-alpha.0
- * @lastModified 2026-07-05 18:35
+ * @lastModified 2026-12-01 15:58
  */
 
-import { debounce, getRandomInt } from '@vvi/utils';
 import type { BuildBackground } from './class-build-background';
 import type { ElementEnvironment } from './class-element-environment';
-import type { ElementMeta } from './class-html-element-meta';
+import type { ElementMeta } from './class-element-meta';
 import type { RippleParam } from './class-param';
 import type { RenderAction } from './class-render-action';
 import type { RenderData } from './class-render-data';
 import type { RippleGl } from './class-webgl';
-import { dog } from './dog';
+import { dog } from './utils/dog';
+import { getValue } from './utils/get-value';
 
 /**
  * 执行动作
@@ -122,15 +122,6 @@ export class EventAction {
     this.drop(dropX, dropY, radius, strength);
   }
 
-  /**  */
-  private setCanvasSize = debounce((canvas, width, height) => {
-    canvas.width = width;
-    canvas.height = height;
-    if (dun) {
-      dog('触发真实的设置 canvas 尺寸');
-    }
-  }, 1000);
-
   /**
    * 重新加载背景图片
    *
@@ -143,37 +134,33 @@ export class EventAction {
     if (dun) {
       dog.type = true;
     }
-    const { elementMeta, element } = this;
-    const { backgroundInfo } = elementMeta;
-    const { parentNode, canvas: node } = element;
-    const width = parentNode.offsetWidth,
-      height = parentNode.offsetHeight,
-      oldWidth = node.width,
-      oldHeight = node.height;
+    const { elementMeta } = this;
+    const { backgroundInfo, lastBackgroundInfo } = elementMeta;
+    const { styleWidth: currentWidth, styleHeight: currentHeight } =
+      backgroundInfo;
+    const { styleWidth: lastWidth, styleHeight: lastHeight } =
+      lastBackgroundInfo;
+
+    //// !!! 这里需要先保证读取了最细的当前尺寸
     if (dun) {
       dog(
         '渲染尺寸',
-        width,
-        height,
-        oldHeight,
-        oldWidth,
-        Math.abs(oldWidth - width),
-        Math.abs(oldHeight - height),
+        currentWidth,
+        currentHeight,
+        lastWidth,
+        lastHeight,
+        Math.abs(lastWidth - currentWidth),
+        Math.abs(lastHeight - currentHeight),
       );
     }
-    if (width < 3 || height < 3) {
+    // ++++++
+    if (currentWidth < 3 || currentHeight < 3) {
       if (dun) {
         dog('尺寸太小，直接忽略渲染');
       }
       return;
     }
-    // canvas.width =
-    backgroundInfo.width = width;
-    // canvas.height =
-    backgroundInfo.height = height;
 
-    // TODO 此处修改，未验明效果
-    this.setCanvasSize(element.canvas, width, height);
     if (dun) {
       dog('触发再次加载背景');
     }
@@ -188,8 +175,7 @@ export class EventAction {
    * @param strength
    */
   drop(x: number, y: number, radius: number, strength: number) {
-    const { options, rippleGl, element } = this;
-    const { parentNode } = element;
+    const { rippleGl, elementMeta } = this;
     const {
       gl,
       dropProgram,
@@ -198,20 +184,17 @@ export class EventAction {
       bufferWriteIndex,
       bufferReadIndex,
     } = rippleGl;
-    const { resolution } = options;
-    /**  元素的宽  */
-    const parentWidth = parentNode.offsetWidth;
-    /**  元素的高  */
-    const parentHeight = parentNode.offsetHeight;
+    const { backgroundInfo } = elementMeta;
+    const { styleWidth, styleHeight, pixelHeight, pixelWidth } = backgroundInfo;
     /**  元素较长的一边  */
-    const longestSide = Math.max(parentWidth, parentHeight);
+    const longestSide = Math.max(styleWidth, styleHeight);
     radius = radius / longestSide;
     const dropPosition = new Float32Array([
-      (2 * x - parentWidth) / longestSide,
-      (parentHeight - 2 * y) / longestSide,
+      (2 * x - styleWidth) / longestSide,
+      (styleHeight - 2 * y) / longestSide,
     ]);
 
-    gl.viewport(0, 0, resolution, resolution);
+    gl.viewport(0, 0, pixelWidth, pixelHeight);
     gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffers[bufferWriteIndex]);
     rippleGl.bindTexture(textures[bufferReadIndex]);
     gl.useProgram(dropProgram.id);
@@ -232,11 +215,9 @@ export class EventAction {
     /**  模拟雨滴坠落  */
     if (now - lastRaindropsFallTime < raindropsTimeInterval) return;
     renderData.lastRaindropsFallTime = now; // 设置新的时间
+    const { styleWidth, styleHeight } = backgroundInfo;
 
-    const getValue = (size: number) => getRandomInt(size || 1);
-
-    const { width, height } = backgroundInfo;
-    this.drop(getValue(width), getValue(height), dropRadius, 0.03);
+    this.drop(getValue(styleWidth), getValue(styleHeight), dropRadius, 0.03);
   }
 
   /**
@@ -244,7 +225,7 @@ export class EventAction {
    */
   beginWork() {
     if (dun) {
-      dog.type = false;
+      dog.type = !1;
     }
     const { renderData, options, renderAction } = this;
     const { playingState, lastRunningState } = options;
@@ -253,15 +234,6 @@ export class EventAction {
     if (dun) {
       dog('测试执行', playingState, lastRunningState);
     }
-    // TODO：不知道为什么以前这么写，但是感觉没有道理先注释了
-    // {
-    //   // 获取边界尺寸
-    //   const styles = getComputedStyle(parentNode);
-    //   elementMeta.backgroundInfo = {
-    //     width: parseInt(styles.width),
-    //     height: parseInt(styles.height),
-    //   };
-    // }
     ///  计算当前的纹理边界及背景图
     renderAction.computeTextureBoundaries();
 
@@ -320,7 +292,7 @@ export class EventAction {
     // 当当前是第一次执行，且执行已经有了 30% 的执行进度，那么直接切换隐藏当前的显示
     if (bbg.lastDrawImage.tag === lastTag) {
       if (dun) {
-        dog.type = true;
+        dog.type = false;
         dog('当前执行的进度', renderData.currentProgress);
         dog('当前是否是第一次执行:', options.firstRun);
         dog('当前执行是否是设置的最后图', bbg.lastDrawImage);

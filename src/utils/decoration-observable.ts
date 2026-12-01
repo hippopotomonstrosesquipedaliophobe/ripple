@@ -1,5 +1,5 @@
 /**
- * @module @enr/decoration-observable
+ * @module @vvi/decoration-observable
  * @file util-decoration-observable.ts
  * @description 监听者装饰器 「由于决定采用更*麻烦*的状态管理模式（@qqi/state），所以该文件并未被使用」
  * @author MrMudBean <Mr.MudBean@outlook.com>

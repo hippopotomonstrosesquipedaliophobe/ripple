@@ -3,7 +3,7 @@
  * @file types.ts
  * @since  周二  12/17/2024
  * @description BackgroundRipples 的类型声明文件
- * @lastModified 2026-07-19 10:27
+ * @lastModified 2026-12-01 09:35
  */
 
 /**
@@ -236,18 +236,37 @@ export type DrawImage = {
   kind: 'image' | 'linear-gradient' | 'background-color' | 'default' | 'mix';
   /**  标识  */
   tag: string;
-  /**  当前的宽  */
-  width: number;
-  /**  当前的高  */
-  height: number;
+  /** 像素宽度 */
+  pixelWidth: number;
+  /**  像素高度 */
+  pixelHeight: number;
+  /**  样式宽度 */
+  styleWidth: number;
+  /**  样式高度 */
+  styleHeight: number;
   /** 当前是否是暗黑主题模式 */
   isDark: boolean;
+  /** 当前渲染使用分辨率 */
+  dpr: number;
 };
 
 /**
  * ## 纹理（内部使用）
  */
 export type Textures = WebGLTexture[];
+
+export type BackgroundInfo = {
+  /** 样式尺寸宽 */
+  styleWidth: number;
+  /** 样式尺寸高 */
+  styleHeight: number;
+  /** 像素尺寸宽 */
+  pixelWidth: number;
+  /** 像素尺寸高 */
+  pixelHeight: number;
+  /** 设备的像素比 */
+  dpr: number;
+};
 
 /**
  * ## 原使用的样式 (内部使用)

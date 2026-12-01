@@ -13,7 +13,7 @@ export {
   defaultPerturbation as rippleDefaultPerturbation,
   defaultData,
   defaultData as rippleDefaultData,
-} from './data-default';
+} from './utils/data-default';
 
 export type {
   RipplesOptions,

@@ -1,6 +1,6 @@
 /**
  * @packageDocumentation
- * @module @enr/data-default
+ * @module @vvi/data-default
  * @file data-default.ts
  * @description 默认属性值
  * @author MrMudBean <Mr.MudBean@outlook.com>
@@ -8,10 +8,10 @@
  * @copyright 2026 ©️ MrMudBean
  * @since 2026-01-22 11:55
  * @version 2.0.0-alpha.0
- * @lastModified 2026-07-19 10:19
+ * @lastModified 2026-12-01 09:35
  */
 
-import type { RipplesDefaultData } from './types';
+import type { BackgroundInfo, RipplesDefaultData } from '../types';
 
 /**  TODO ： 对象改函数式编程在下一个阶段进行处理 */
 
@@ -49,3 +49,12 @@ Object.freeze(defaultData);
 export const defaultDataKey = Object.keys(
   defaultData,
 ) as (keyof RipplesDefaultData)[];
+
+/** 原始值 */
+export const defaultBackgroundInfo: BackgroundInfo = {
+  styleWidth: 0,
+  styleHeight: 0,
+  pixelWidth: 0,
+  pixelHeight: 0,
+  dpr: 0,
+};

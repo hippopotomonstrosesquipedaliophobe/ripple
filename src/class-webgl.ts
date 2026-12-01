@@ -1,21 +1,21 @@
 /**
- * @module @enr/class-webgl
+ * @module @vvi/class-webgl
  * @file class-webgl.ts
  * @description 构建 webGl
  * @author MrMudBean <Mr.MudBean@outlook.com>
  * @copyright 2026 ©️ MrMudBean
  * @since 2026-01-22 02:44
  * @version 2.0.0-alpha.0
- * @lastModified 2026-07-05 18:09
+ * @lastModified 2026-12-01 16:02
  */
 
 import { isNull, isZero } from '@vvi/is';
 import type { BuildBackground } from './class-build-background';
 import type { ElementEnvironment } from './class-element-environment';
-import type { ElementMeta } from './class-html-element-meta';
+import type { ElementMeta } from './class-element-meta';
 import type { RippleParam } from './class-param';
-import { dog } from './dog';
 import type { Program, Textures } from './types';
+import { dog } from './utils/dog';
 
 /**
  * ## webGl
@@ -181,6 +181,9 @@ export class RippleGl {
     private readonly buildBackground: BuildBackground,
   ) {
     this.gl = this.element.gl;
+    const { backgroundInfo } = elementMeta;
+    const { pixelWidth, pixelHeight } = backgroundInfo;
+    this.gl.viewport(0, 0, pixelWidth, pixelHeight);
     this.initGLEnvironment(); /// 初始化 GL 渲染粒子（动画）
   }
 
@@ -393,15 +396,16 @@ export class RippleGl {
     const { gl, buildBackground, elementMeta, backgroundTexture } = this;
     const { currentDrawImage } = buildBackground;
     const { backgroundInfo } = elementMeta;
-    const { width, height } = backgroundInfo;
+    const { styleWidth, styleHeight } = backgroundInfo;
 
     /**
      *  只有维度为 2 的幂的纹理才能重复换行
      * @param x
      */
     const isPowerOfTwo = (x: number) => isZero(x & (x - 1));
+    /**  */
     const wrapping =
-      isPowerOfTwo(width) && isPowerOfTwo(height)
+      isPowerOfTwo(styleWidth) && isPowerOfTwo(styleHeight)
         ? gl.REPEAT
         : gl.CLAMP_TO_EDGE;
     // 将给定的 WebGLTexture 绑定到目标（绑定点）

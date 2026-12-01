@@ -31,7 +31,7 @@ export default {
       dun: JSON.stringify(false), // 禁止打印开发消息
       /** +++++ 下面的配置将用于  ++++++ */
       "import { Dog } from '@vvi/log';": '',
-      'import { Dog } from \"@vvi/log\";': '',
+      'import { Dog } from "@vvi/log";': '',
       'export const dog = new Dog();': 'export const dog = null as any;',
       /** +++++++++ */
     }),

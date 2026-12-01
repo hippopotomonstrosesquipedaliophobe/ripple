@@ -1,16 +1,16 @@
 /**
- * @module @enr/class-test-envelop
+ * @module @vvi/class-element-environment.ts
  * @file class-element-environment.ts
- * @description _
+ * @description 元素环境值，该类为程序中仅次于 `class-param` 的基类
  * @author MrMudBean <Mr.MudBean@outlook.com>
  * @copyright 2026 ©️ MrMudBean
  * @since 2026-01-26 01:24
  * @version 2.0.0-alpha.0
- * @lastModified 2026-07-05 18:36
+ * @lastModified 2026-12-01 17:55
  */
 
 import { isNull } from '@vvi/is';
-import { dog } from './dog';
+import { dog } from './utils/dog';
 
 /**
  * ## 执行环境校验并初始化 WebGl
@@ -33,16 +33,26 @@ export class ElementEnvironment {
     arrayType: Float32ArrayConstructor | null;
   };
 
+  /** 屏幕分辨率 */
+  private _dpr: number;
+
+  /**
+   * # 设备分辨率
+   */
+  get dpr(): number {
+    return this._dpr;
+  }
+
   /**
    *
    * @param canvas 画布元素
    */
   constructor(public readonly canvas: HTMLCanvasElement) {
-    this.parentNode =
-      canvas.parentElement ?? globalThis?.document?.body ?? null;
-    if (isNull(this.parentNode)) {
+    this.parentNode = canvas.parentElement ?? globalThis?.document?.body;
+    if (!this.parentNode) {
       throw new Error('未捕获到 canvas 的父级节点元素');
     }
+    this._dpr = this.getCurrentDpr(); // 初始化设备像素比
     const gl: WebGLRenderingContext | null = this.canvas.getContext('webgl');
     /**  浏览器不支持 WebGL  */
     if (isNull(gl)) {
@@ -50,17 +60,15 @@ export class ElementEnvironment {
     }
     this.gl = gl;
     this.glExtensions = this.initializeExtensions();
-    try {
+    /**  如果不支持浮点扩展，我们可以提前退出  */
+    if (this.glExtensions?.OES_texture_float)
       this.config = this.initializeConfig();
-    } catch (error) {
+    else {
       const msg = '初始化配置出现问题，当前环境不支持 WebGl 渲染';
-      if (dun) {
-        dog.error(msg, error);
-      }
+      if (dun) dog.error(msg);
       throw new Error(msg);
     }
   }
-
   /** 初始化 extensions  */
   private initializeExtensions() {
     const result = Object.fromEntries(
@@ -85,16 +93,11 @@ export class ElementEnvironment {
    *  - 设备不支持构建 webGl 环境时将抛出错误
    */
   private initializeConfig() {
-    /**  如果不支持浮点扩展，我们可以提前退出  */
-    if (!this.glExtensions.OES_texture_float)
-      throw new Error('不支持的浮点扩展');
-
     /**  配置  */
     const configs = [];
     const { gl, glExtensions } = this;
 
     configs.push(this.createConfig('float', gl.FLOAT, Float32Array));
-
     /**
      * 数组类型应该是 Uint16Array，但至少在 iOS 上会中断。在这种情况下，我们
      * 只需使用 data=null 而不是 data=new Uint16Array（...） 初始化纹理即可。
@@ -109,7 +112,6 @@ export class ElementEnvironment {
         ),
       );
     }
-
     /** 纹理   */
     const texture = gl.createTexture();
     /**  数据流  */
@@ -153,10 +155,7 @@ export class ElementEnvironment {
       }
     }
 
-    if (config === null) {
-      throw new Error('没有支持的 WebGl 环境');
-    }
-
+    if (config === null) throw new Error('没有支持的 WebGl 环境');
     return config;
   }
 
@@ -184,5 +183,23 @@ export class ElementEnvironment {
       arrayType,
       extensions: linearSupport ? [name, nameLinear] : [name],
     };
+  }
+
+  /**
+   * # 重置设备像素比
+   * @returns - 返回当前的设备像素比
+   */
+  getCurrentDpr() {
+    const value = Math.round(
+      Math.max(1, Math.min(window.devicePixelRatio || 1, 3)),
+    );
+    return value;
+  }
+
+  /**
+   * # 当尺寸变化
+   */
+  sizeChange() {
+    this._dpr = this.getCurrentDpr();
   }
 }

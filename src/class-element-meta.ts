@@ -1,23 +1,24 @@
 /**
- * @module @enr/class-element-html-meta
- * @file class-html-element-meta.ts
- * @description 构建元素节点数据
+ * @module @vvi/class-element-html-meta
+ * @file class-element-meta.ts
+ * @description 构建元素节点数据。该类是在环境基类和参数共同控制下进行调控数据
  * @author MrMudBean <Mr.MudBean@outlook.com>
  * @copyright 2026 ©️ MrMudBean
  * @since 2026-01-21 21:32
  * @version 2.0.0-alpha.0
- * @lastModified 2026-10-18 02:09
+ * @lastModified 2026-12-01 09:41
  */
 
+import { setStyle } from '@vvi/browser';
+import { isEmptyArray } from '@vvi/is';
 import type { StateManager } from '@vvi/state';
 import { enArr } from '@vvi/utils';
-import { isEmptyArray } from '@vvi/is';
 import type { ElementEnvironment } from './class-element-environment';
 import type { RippleParam } from './class-param';
-import { isNoneBackGroundColor, isNoneBackgroundImage } from './tools';
-import type { OriginStyle, RippleState } from './types';
-import { dog } from './dog';
-import { setStyle } from '@vvi/browser';
+import type { BackgroundInfo, OriginStyle, RippleState } from './types';
+import { defaultBackgroundInfo } from './utils/data-default';
+import { dog } from './utils/dog';
+import { isNoneBackGroundColor, isNoneBackgroundImage } from './utils/tools';
 
 /**
  * ## 渲染的 canvas 及其父级元素数据
@@ -26,13 +27,12 @@ export class ElementMeta {
   /**
    *  ## 背景页面的数据
    */
-  backgroundInfo: {
-    width: number;
-    height: number;
-  } = {
-    width: 0,
-    height: 0,
-  };
+  backgroundInfo: BackgroundInfo = defaultBackgroundInfo;
+
+  /**
+   * ## 上一次的背景页面信息
+   */
+  lastBackgroundInfo: BackgroundInfo = defaultBackgroundInfo;
 
   /**  最原始的样式  */
   originStyle: OriginStyle;
@@ -77,6 +77,9 @@ export class ElementMeta {
   /** 首次设定父级元素的样式大概率将触发父元素的尺寸变化，且不可避免，只能通过过滤来忽略本次的渐变 */
   isFirstChange: boolean = true;
 
+  /** 设备像素比 */
+  dpr: number;
+
   /**
    *
    * @param options 用户设定数据
@@ -88,20 +91,12 @@ export class ElementMeta {
     private readonly element: ElementEnvironment,
     private readonly state: StateManager<RippleState>,
   ) {
-    let width: number, height: number;
-    // 获取边界尺寸并保存，防止后续步骤多次重复获取该数据并解析
-    const styles = globalThis.getComputedStyle(this.element.parentNode);
-    width = parseInt(styles.width);
-    height = parseInt(styles.height);
-    // 背景的尺寸
-    this.backgroundInfo = {
-      width,
-      height,
-    };
+    this.dpr = this.element.dpr; // 获取设备像素比
+    this.setCurrentSize(); //  设置当前的尺寸
     this.mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
     this.setCanvasStyle(); /// 设置 canvas 的样式
     this.mediaQueryChange = this.mediaQueryChange.bind(this); // 防走丢
-    this.observerMediaQueryChange();
+    this.observerMediaQueryChange(); // 监听媒体查询（主题的更替）
     // 想不明白为什么初始化之前还要放到 class-event-action 中
     this.originStyle = this.lastUseStyle = this.getBackgroundStyles();
     this.initializeResizeObserve(); // 初始化监听父级元素的属性变换（尺寸、样式）
@@ -255,30 +250,11 @@ export class ElementMeta {
    * - 父级样式属性发生变更的时候
    */
   showCanvas() {
-    const { parentNode, canvas } = this.element;
-    if (!parentNode) return;
+    const { canvas } = this.element;
     this.options.visible = true;
     canvas.style.visibility = 'visible';
     if (dun) {
       dog('重写父级的行内样式');
-    }
-    // renderData.dropProgram = [];
-    // 检测是否更改了行内样式或是重写了该样式
-    // 不再重置父级元素的样式属性
-    // eslint-disable-next-line no-constant-condition
-    if (false) {
-      [
-        // ['background', 'transparent'],
-        ['background-image', 'none'],
-        ['background-color', 'transparent'],
-      ].forEach(e => parentNode.style.setProperty(e[0], e[1], 'important'));
-      if (dun) {
-        dog('重写后的父级的行内背景样式', parentNode.style.background);
-        dog('重写后的父级的行内背景色样式', parentNode.style.backgroundColor);
-        dog('重写后的父级的行内背景图样式', parentNode.style.backgroundImage);
-        dog('暂存的原始样式', this.originStyle);
-        dog('暂存的最后获取样式', this.lastUseStyle);
-      }
     }
   }
 
@@ -313,35 +289,19 @@ export class ElementMeta {
    * 在使用过程中，可能会切换 webGL 的显隐状态，而手动处理背景的更替
    */
   hideCanvas() {
-    const { parentNode, canvas } = this.element;
+    const { canvas } = this.element;
     const { originStyle } = this;
     if (!originStyle) return; // 尚未设定保存的元素样式
     this.options.visible = false;
     canvas.style.visibility = 'hidden';
-    // 因不再重写父级元素的样式，也无需进行恢复
-    // eslint-disable-next-line no-constant-condition
-    if (false) {
-      // parentElement.style.setProperty('background', originStyle.inlineBackground);
-      parentNode.style.setProperty(
-        'background-image',
-        originStyle.inlineBackgroundImage,
-      );
-      parentNode.style.setProperty(
-        'background-color',
-        originStyle.inlineBackgroundColor,
-      );
-    }
   }
 
   /**
    * ## 给 canvas 设置样式
    */
-  setCanvasStyle() {
-    const { parentNode, canvas } = this.element;
-    if (!parentNode) return; // 未能正确捕获父级元素 (已规避了该问题)
-    const parentElement = canvas.parentElement!;
-    canvas.width = parentElement.clientWidth;
-    canvas.height = parentElement.clientHeight;
+  private setCanvasStyle() {
+    const { canvas } = this.element;
+    this.setCanvasSize();
     // 给 canvas 元素赋值行内样式
     setStyle(canvas, {
       position: 'absolute',
@@ -354,6 +314,47 @@ export class ElementMeta {
       zIndex: -1,
       pointerEvents: 'none',
     });
+  }
+
+  /**
+   * ## 设置 Canvas 的尺寸
+   */
+  setCanvasSize() {
+    const { canvas } = this.element;
+    const { pixelWidth, pixelHeight } = this.backgroundInfo;
+    canvas.width = pixelWidth;
+    canvas.height = pixelHeight;
+  }
+  /**
+   * ## 设置当前的尺寸
+   */
+  setCurrentSize() {
+    let width: number, height: number;
+    // 获取边界尺寸并保存，防止后续步骤多次重复获取该数据并解析
+    const styles = globalThis.getComputedStyle(this.element.parentNode);
+    width = parseInt(styles.width);
+    height = parseInt(styles.height);
+    /// 储存旧值进行使用
+    if (this.backgroundInfo != defaultBackgroundInfo) {
+      this.lastBackgroundInfo = this.backgroundInfo;
+    }
+    // 背景的尺寸
+    this.backgroundInfo = {
+      styleWidth: width,
+      styleHeight: height,
+      pixelWidth: Math.floor(width * this.dpr),
+      pixelHeight: Math.floor(height * this.dpr),
+      dpr: this.dpr,
+    };
+  }
+
+  /**
+   * ## 尺寸更改
+   */
+  sizeChange() {
+    this.dpr = this.element.dpr;
+    this.setCurrentSize(); // 更新当前的尺寸数值
+    this.setCanvasSize(); // 更新 canvas 的尺寸
   }
 
   /**
@@ -375,22 +376,3 @@ export class ElementMeta {
     }
   }
 }
-
-// if (isNull(document.querySelector(`style#${id}`))) {
-//   const style = this.styleElement;
-//   style.id = id;
-//   style.innerHTML = `
-//   .earthnut-ripples {
-//     position: relative;
-//     z-index: 0;
-//     top: 0;
-//     left: 0;
-//     width: 100%;
-//     height: 100%;
-//     transform: translate(0,0);
-//   }
-//   `;
-//   const head = document.head;
-//   if (head.prepend) head.prepend(style);
-//   else head.insertBefore(style, head.firstChild);
-// }

@@ -1,6 +1,6 @@
 # ripple
 
-[![version](<https://img.shields.io/npm/v/@vvi/ripple.svg?logo=npm&logoColor=rgb(0,0,0)&label=版本号&labelColor=rgb(73,73,228)&color=rgb(0,0,0)>)](https://www.npmjs.com/package/@vvi/ripple) [![issues 提交](<https://img.shields.io/badge/issues-提交-rgb(255,0,63)?logo=github>)](https://github.com/gleanings/ripple/issues)
+[![version](<https://img.shields.io/npm/v/@vvi/ripple.svg?logo=npm&logoColor=rgb(0,0,0)&label=版本号&labelColor=rgb(73,73,228)&color=rgb(0,0,0)>)](https://www.npmjs.com/package/@vvi/ripple) [![issues 提交](<https://img.shields.io/badge/issues-提交-rgb(255,0,63)?logo=github>)](https://github.com/hippopotomonstrosesquipedaliophobe/ripple/issues)
 
 提供一个无 ui 的 ripple 类（由包 [enr](https://www.npmjs.com/package/enr) 拆分而来）。
 
@@ -9,10 +9,10 @@
 ```bash
 npm install --save @vvi/ripple
 
-# pnpm 
+# pnpm
 pnpm add --save @vvi/ripple
 
-# yarn 
+# yarn
 yarn add --save @vvi/ripple
 ```
 
@@ -59,7 +59,7 @@ ripple.play(); // 播放涟漪
 ripple.changePlayingState(); // 切换状态
 ripple.set('rippleOptionKey', value); // 更新原始涟漪状态
 
-... 
+...
 
 
 /** 在移除 canvas 或父级 div 元素节点前请先注销涟漪 */
