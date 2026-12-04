@@ -6,10 +6,11 @@
  * @copyright 2026 ©️ MrMudBean
  * @since 2026-01-26 01:24
  * @version 2.0.0-alpha.0
- * @lastModified 2026-12-01 17:55
+ * @lastModified 2026-12-01 18:55
  */
 
-import { isNull } from '@vvi/is';
+import { isNaN, isNull, isNumber } from '@vvi/is';
+import { MaxDpr, MinDpr } from './utils/data-default';
 import { dog } from './utils/dog';
 
 /**
@@ -191,8 +192,11 @@ export class ElementEnvironment {
    */
   getCurrentDpr() {
     const value = Math.round(
-      Math.max(1, Math.min(window.devicePixelRatio || 1, 3)),
+      Math.max(MinDpr, Math.min(window.devicePixelRatio || MinDpr, MaxDpr)),
     );
+    if (!isNumber(value) || isNaN(value)) {
+      return 1;
+    }
     return value;
   }
 

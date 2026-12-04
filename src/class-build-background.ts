@@ -6,11 +6,13 @@
  * @copyright 2026 ©️ MrMudBean
  * @since 2026-01-22 14:17
  * @version 2.0.0-alpha.0
- * @lastModified 2026-12-01 18:20
+ * @lastModified 2026-12-04 09:45
  */
 
 import { isArray, isEmptyArray, isNull, isString } from '@vvi/is';
-import { getRandomInt, getRandomString } from '@vvi/utils';
+import { getRandomString } from '@vvi/utils';
+import { CircleData } from './class-circle-data';
+import type { ElementEnvironment } from './class-element-environment';
 import type { ElementMeta } from './class-element-meta';
 import type { RippleParam } from './class-param';
 import type { RenderData } from './class-render-data';
@@ -55,53 +57,24 @@ export class BuildBackground {
    * 该值仅出现在需要渐变过程中，一旦渐变完成，实际渲染的值就成了最后渲染的值
    */
   readonly toBeList: DrawImage[] = [];
-  /** 默认背景的计数器 */
-  private defaultBackgroundCount: number = 1;
-  /** 默认背景数据的圆数据 */
-  private defaultBackgroundData: {
-    /** 数据列表 */
-    list: [number, number, number, number][][];
-    /** 直径 */
-    diameter: number;
-    /**  半径 */
-    radius: number;
-    /**  晶格数 */
-    cells: number;
-  };
 
   /** 构建默认的使用的数据 */
-  private circleData: {
-    data: {
-      /**  数据  */
-      list: [number, number, number, number][][];
-      /**  直径  */
-      diameter: number;
-      /**  半径  */
-      radius: number;
-      /**  晶格数  */
-      cells: number;
-    };
-  } = {
-    data: {
-      list: [],
-      diameter: 48,
-      radius: 0,
-      cells: 0,
-    },
-  };
+  private circleData: CircleData;
 
   /**
    * ## 背景构建
    * @param options 用户设定参数
+   * @param element - 环境信息
    * @param elementMeta canvas 数据
    * @param renderData 渲染使用数据
    */
   constructor(
     private readonly options: RippleParam,
+    private readonly element: ElementEnvironment,
     private readonly elementMeta: ElementMeta,
     private readonly renderData: RenderData,
   ) {
-    this.defaultBackgroundData = this.buildCircleData(); // 初始化一个默认的背景图，上来先渲染该图
+    this.circleData = new CircleData(this.element, this.elementMeta);
     /**
      * ## 最后使用的渲染项
      * ~这里其实是第一次渲染的项，但由于该项是直接贴上去的，所以，现在要做一些修整。~
@@ -118,99 +91,13 @@ export class BuildBackground {
    * - 每次构建新的默认背景图前构建该数据
    */
   private buildCircleData() {
-    if (this.defaultBackgroundCount > 100) {
-      this.defaultBackgroundCount = 0; // 计数器无意义
-    }
-    const { dpr } = this.elementMeta;
-    this.circleData.data.diameter = Math.floor(48 * dpr);
-    this.defaultBackgroundCount++; // 更新计数器
     if (dun) {
       dog.type = true;
     }
-    const { isDark: darkMode } = this.elementMeta;
-    /**  构建数据  */
-    const data = {
-      ...this.circleData.data,
-      list: [...this.circleData.data.list],
-    };
-    if (data.diameter & 1) data.diameter++; // 防止为单
-    const { diameter, list } = data;
-    /**  半宽 （半径） */
-    const radius = diameter / 2;
-    data.radius = radius;
-    data.cells = diameter ** 2;
-    for (let x = 0; x < diameter; x++) {
-      list[x] = [];
-      for (let y = 0; y < diameter; y++) list[x][y] = [0, 0, 0, 0];
-    }
-    if (dun) {
-      dog('当前渲染基础晶格，暗夜模式为：', darkMode);
-    }
-    // 绘制 1 / 8
-    for (let x = 0; x <= radius; x += dpr) {
-      for (let y = x; y <= radius; y += dpr) {
-        /**  子项数据  */
-        const column: [number, number, number, number] = list[x][y];
-        /**  当前是否为圈内  */
-        const isInCircle =
-          Math.ceil(Math.sqrt(Math.pow(x, 2) + Math.pow(y, 2))) <= radius;
-        /**  色值范围开始  */
-        const colorStart = darkMode ? 10 : 255;
-        /**  色值范围结束  */
-        const colorEnd = darkMode ? 25 : 180;
-        /**   透明度范围的开始  */
-        const opacityStart = isInCircle
-          ? darkMode
-            ? 160
-            : 120
-          : darkMode
-            ? 160
-            : 180;
-        /**  透明度范围开始  */
-        const opacityEnd = isInCircle
-          ? darkMode
-            ? 230
-            : 160
-          : darkMode
-            ? 250
-            : 240;
-        const noise = () => getRandomInt(colorStart, colorEnd);
-        column[0] = noise(); // R
-        column[1] = noise(); // G
-        column[2] = noise(); // B
-        /**  小于半宽则为圆内 */
-        column[3] = getRandomInt(opacityStart, opacityEnd);
-        if (dpr > 1) {
-          for (let i = 0; i < dpr; i++) {
-            for (let j = 0; j < dpr; j++) {
-              if (i == 0 && j == 0) continue;
-              list[x + i][y + j] = [...column];
-            }
-          }
-        }
-      }
-    }
-    // 绘制 1 / 8
-    for (let x = 0; x <= radius; x++)
-      for (let y = 0; y <= x; y++) list[x][y] = list[y][x];
-    // 绘制为右上半圆
-    for (let x = radius; x < diameter; x++)
-      for (let y = 0; y <= radius; y++) list[x][y] = list[diameter - x][y];
-    // 绘制左下为 3 / 4 圆
-    for (let x = 0; x < radius; x++)
-      for (let y = radius; y < diameter; y++)
-        list[x][y] = list[x][diameter - y];
-    // 绘制右下为全圆
-    for (let x = radius; x < diameter; x++)
-      for (let y = radius; y < diameter; y++)
-        list[x][y] = list[x][diameter - y];
-    const k = this.defaultBackgroundCount % diameter; // 偏移值，让图有动感
-    data.list = [...list.slice(k), ...list.slice(0, k)];
+    this.circleData.buildImageData();
     if (dun) {
       dog.type = true;
     }
-    this.defaultBackgroundData = data; // 在非初始化时直接赋值
-    return data;
   }
 
   /**
@@ -264,7 +151,7 @@ export class BuildBackground {
   private createCanvasElementBySize() {
     const { elementMeta } = this;
     const { backgroundInfo, dpr } = elementMeta;
-    const { pixelWidth, pixelHeight, styleHeight, styleWidth } = backgroundInfo;
+    const { pixelWidth, pixelHeight } = backgroundInfo;
     if (dun) {
       dog(
         '本次构建的宽度为：',
@@ -275,6 +162,7 @@ export class BuildBackground {
         dpr,
       );
     }
+
     /**  构建空的 canvas  */
     const canvas = document.createElement('canvas');
     /**  构建空的 canvas  */
@@ -285,16 +173,18 @@ export class BuildBackground {
     if (isNull(ctx) || isNull(ctxR)) {
       return canvas;
     }
-    [canvas, canvasR].forEach(ele => {
-      ele.width = pixelWidth || 1; //  TODO： 这里需要考虑是否需要设置为 1 ？
-      ele.height = pixelHeight || 1; // TODO： 这里需要考虑是否需要设置为 1 ？
-    });
-    [ctx, ctxR].forEach(content => {
-      content.setTransform(dpr, 0, 0, dpr, 0, 0); // 设置缩放比例
-      content.clearRect(0, 0, styleWidth, styleHeight); // 清除画布
-    });
+    const diameter = this.circleData.diameter;
+    canvas.width = diameter;
+    canvas.height = diameter;
+    // ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, diameter, diameter);
     ctx.globalAlpha = 1;
-    ctx.putImageData(this.createDefault(pixelWidth, pixelHeight), 0, 0); // 实际绘制的图
+    ctx.putImageData(this.circleData.image, 0, 0); // 实际绘制的图
+    canvasR.width = pixelWidth;
+    canvasR.height = pixelHeight;
+    // ctxR.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctxR.clearRect(0, 0, pixelWidth, pixelHeight); // 清除画布
+
     // TODO： 初始化背景色，这里考虑是否不设定
     // 在暗黑模式下，上一版本默认会初始化为一个大白透明背景，然后转黑，影响用户使用体验
     // ctxR.fillStyle = canvasContext.isDark ? '#44444' : '#999999';
@@ -304,54 +194,21 @@ export class BuildBackground {
      * 这里在设置为 '#fff' 并不受
      */
     ctxR.fillStyle = '#ffffff';
-    ctxR.fillRect(0, 0, styleWidth, styleHeight);
-    // ctxR.globalCompositeOperation = 'copy';
-    ctxR.drawImage(canvas, 0, 0, styleWidth || 1, styleHeight || 1);
+    ctxR.fillRect(0, 0, pixelWidth, pixelHeight);
+    const pattern = ctxR.createPattern(canvas, 'repeat'); // 使用 createPattern 方法创建一个重复的图案
+    if (pattern) {
+      ctxR.fillStyle = pattern;
+      ctxR.fillRect(0, 0, pixelWidth, pixelHeight);
+    }
+    // 在性能上，使用 for 构建比 ctx.createPattern 性能低一半以上
+    // for (let i = 0; i < pixelWidth; i += diameter) {
+    //   for (let j = 0; j < pixelHeight; j += diameter) {
+    //     ctxR.drawImage(canvas, i, j);
+    //   }
+    // }
+    // ctxR.drawImage(canvas, 0, 0);
     ctxR.globalCompositeOperation = 'source-over';
     return canvasR;
-  }
-
-  /**
-   * ##  构建默认的背景图
-   *
-   * 把构建的位图进行放大到元素的宽和高
-   *
-   * @param width 元素的宽
-   * @param height 元素的高
-   */
-  private createDefault(width: number, height: number) {
-    const { dpr } = this.elementMeta;
-    if (dun) {
-      dog.type = false;
-      dog(`构建默认的纹理尺寸：宽 ${width} 高 ${height} 分辨率 ${dpr}`);
-    }
-    const time = Date.now();
-    if (dun) {
-      dog('开始构建默认的时间', time);
-    }
-    /**  图像数据  */
-    const imageData = new ImageData(width || 1, height || 1);
-    /**  数据流  */
-    const data = imageData.data;
-    const { diameter, list } = this.defaultBackgroundData;
-    /**  完全的占用的粒子数  */
-    const row = width * diameter;
-    for (let i = 0; i < data.length; i += 4) {
-      /**  当前晶格及位置  */
-      const subscript = (i / 4) % row;
-      const x = (subscript % width) % diameter;
-      const y = Math.floor(subscript / width);
-      const ele = list[x][y];
-      data[i] = ele[0];
-      data[i + 1] = ele[1];
-      data[i + 2] = ele[2];
-      data[i + 3] = ele[3];
-    }
-    if (dun) {
-      dog('构建结束的时间', Date.now() - time);
-      dog.type = true;
-    }
-    return imageData;
   }
 
   /**

@@ -8,7 +8,7 @@
  * @copyright 2026 ©️ MrMudBean
  * @since 2026-01-22 11:55
  * @version 2.0.0-alpha.0
- * @lastModified 2026-12-01 09:35
+ * @lastModified 2026-12-04 17:46
  */
 
 import type { BackgroundInfo, RipplesDefaultData } from '../types';
@@ -58,3 +58,12 @@ export const defaultBackgroundInfo: BackgroundInfo = {
   pixelHeight: 0,
   dpr: 0,
 };
+
+/** 最低像素比值 */
+export const MinDpr = 1;
+
+/** 最高像素比值 */
+export const MaxDpr = 4;
+
+/** 默认网格样式尺寸 */
+export let defaultGridSize = 48;

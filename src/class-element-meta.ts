@@ -6,13 +6,13 @@
  * @copyright 2026 ©️ MrMudBean
  * @since 2026-01-21 21:32
  * @version 2.0.0-alpha.0
- * @lastModified 2026-12-01 09:41
+ * @lastModified 2026-12-04 15:50
  */
 
 import { setStyle } from '@vvi/browser';
 import { isEmptyArray } from '@vvi/is';
 import type { StateManager } from '@vvi/state';
-import { enArr } from '@vvi/utils';
+import { debounce, enArr } from '@vvi/utils';
 import type { ElementEnvironment } from './class-element-environment';
 import type { RippleParam } from './class-param';
 import type { BackgroundInfo, OriginStyle, RippleState } from './types';
@@ -317,6 +317,10 @@ export class ElementMeta {
   }
 
   /**
+   * ## 防抖设置 Canvas 的尺寸
+   */
+  debounceSetCanvasSize = debounce(() => this.setCanvasSize());
+  /**
    * ## 设置 Canvas 的尺寸
    */
   setCanvasSize() {
@@ -354,7 +358,7 @@ export class ElementMeta {
   sizeChange() {
     this.dpr = this.element.dpr;
     this.setCurrentSize(); // 更新当前的尺寸数值
-    this.setCanvasSize(); // 更新 canvas 的尺寸
+    this.debounceSetCanvasSize(); // 更新 canvas 的尺寸
   }
 
   /**

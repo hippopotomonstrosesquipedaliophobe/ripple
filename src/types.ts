@@ -3,7 +3,7 @@
  * @file types.ts
  * @since  周二  12/17/2024
  * @description BackgroundRipples 的类型声明文件
- * @lastModified 2026-12-01 09:35
+ * @lastModified 2026-12-04 20:24
  */
 
 /**
@@ -312,3 +312,31 @@ export interface RippleState extends RipplesUseOptions {
   /** 父级元素的样式发生变化（计数的方式触发更新） */
   styleChange: number;
 }
+/** 像素点值 */
+export type PixelPoint = {
+  /** 红色色值强度 */
+  r: number;
+  /** 绿色色值强度 */
+  g: number;
+  /** 蓝色色值强度 */
+  b: number;
+  /** 像素点的透明度 */
+  a: number;
+};
+
+/** 像素（所有）点数据 */
+export type PixelData = PixelPoint[][];
+
+/** 原始信息单项 */
+export type OriginCirclePoint = {
+  /** 子元素（子元素的色值靠该值提供） */
+  child: [number, number][];
+  /**  是否在圆中 */
+  inCircle: 0 | 1;
+  /** 自身 x 轴坐标  */
+  x: number;
+  /** 自身 y 轴坐标 */
+  y: number;
+};
+/** 原始信息 */
+export type OriginCircleData = OriginCirclePoint[];

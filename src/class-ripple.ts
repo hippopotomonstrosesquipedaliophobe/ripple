@@ -6,7 +6,7 @@
  * @copyright 2026 ©️ MrMudBean
  * @since 2026-01-22 03:03
  * @version 2.0.0-alpha.0
- * @lastModified 2026-12-01 12:38
+ * @lastModified 2026-12-04 13:34
  */
 
 import { loggerMiddleware, StateManager } from '@vvi/state';
@@ -25,6 +25,7 @@ import { dog } from './utils/dog';
 
 /**
  * ## 水波动涟漪的效果
+ *
  * 魔改自大佬的[jQuey 代码](https://github.com/sirxemic/jquery.ripples)
  *
  * 该类中**大量使用浏览器环境 API**，所以在使用时需注意初始化位置及环境
@@ -76,6 +77,33 @@ export class Ripples {
    *    - 执行设备不支持 WebGl
    * @param canvas canvas 元素 dom 节点
    * @param options 使用参数
+   * - accelerating  加速光标移动触发，类似于扰动系数，及作用与鼠标或手指触发，缺省为 `1`
+   * - crossOrigin 原始样式
+   * - darkMode 暗黑模式，仅用于在默认的背景图时更改默认背景图的背景色，如果使用了 `imgUrl` 配置，请执行处理色差异常
+   * - dropRadius 波动强度，值越小，波动效果越大，缺省值为 `12`
+   * - imgUrl    原始背景图片地址
+   * - idleFluctuations  闲置波动，在光标交互不触发时，将触发模拟雨滴，缺省为 `true`
+   * - interactive 光标交互，缺省为 `true` ，关闭须显示传入 `false` 值
+   * - loadingBackgroundColor 初始化加载时背景色，可为单色值或双色值数组（**该值仅在初始化用到，后续更改该值直接舍弃**）
+   * - perturbation 扰动系数，值越大，对原背景造成干涉越强，缺省为   `0.01`
+   * - playingState 当前的播放状态，缺省为 `true` ，设定为 `false` 时并不关闭，而是暂停
+   * - raindropsTimeInterval 雨滴滴落的间隔，缺省为 `3650`，可设置区间为 `10 ~ 12000`，值越小，雨越大
+   * - resolution 分波速，值越小，波动越快。缺省为 `360`
+   *
+   * **该类并不总是能正常初始化**，在使用时需要使用 `try...catch...` 进行捕捉
+   *
+   * @example
+   * ```ts
+   * import { Ripples } from '@vvi/ripples';
+   *
+   * let ripple;
+   * let canvas = document.querySelector('canvas');
+   * try {
+   *  ripple = new Ripples(canvas);
+   * } catch {
+   *  console.log('未能实例化 Ripple')
+   * }
+   * ```
    */
   constructor(canvas: HTMLCanvasElement, options?: RipplesOptions) {
     this.element = this.initialElementEnvironment(canvas); // 初始化元素环境
@@ -165,7 +193,12 @@ export class Ripples {
    * ## 初始化构建背景
    */
   private initialBuildBackground() {
-    return new BuildBackground(this.options, this.elementMeta, this.renderData);
+    return new BuildBackground(
+      this.options,
+      this.element,
+      this.elementMeta,
+      this.renderData,
+    );
   }
 
   /**
