@@ -6,7 +6,7 @@
  * @copyright 2026 ©️ MrMudBean
  * @since 2026-01-23 01:23
  * @version 2.0.0-alpha.0
- * @lastModified 2026-12-01 15:58
+ * @lastModified 2026-12-07 18:02
  */
 
 import type { BuildBackground } from './class-build-background';
@@ -219,7 +219,7 @@ export class EventAction {
 
     this.drop(getValue(styleWidth), getValue(styleHeight), dropRadius, 0.03);
   }
-
+  time: number = performance.now();
   /**
    * ## 开启绘制
    */
@@ -231,6 +231,7 @@ export class EventAction {
     const { playingState, lastRunningState } = options;
 
     renderData.animationFrameId = requestAnimationFrame(() => this.beginWork());
+
     if (dun) {
       dog('测试执行', playingState, lastRunningState);
     }

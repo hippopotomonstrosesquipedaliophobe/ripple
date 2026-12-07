@@ -6,7 +6,7 @@
  * @copyright 2026 ©️ MrMudBean
  * @since 2026-01-22 02:44
  * @version 2.0.0-alpha.0
- * @lastModified 2026-12-01 16:02
+ * @lastModified 2026-12-07 18:25
  */
 
 import { isNull, isZero } from '@vvi/is';

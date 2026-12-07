@@ -8,7 +8,7 @@
  * @copyright 2026 ©️ MrMudBean
  * @since 2026-01-22 11:55
  * @version 2.0.0-alpha.0
- * @lastModified 2026-12-04 17:46
+ * @lastModified 2026-12-07 12:42
  */
 
 import type { BackgroundInfo, RipplesDefaultData } from '../types';

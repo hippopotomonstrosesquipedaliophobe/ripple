@@ -6,7 +6,7 @@
  * @copyright 2026 ©️ Mr.MudBean
  * @since 2026-12-02 08:49
  * @version 2.0.0
- * @lastModified 2026-12-04 20:52
+ * @lastModified 2026-12-07 12:42
  */
 
 import { getRandomInt } from '@vvi/utils';
@@ -23,13 +23,17 @@ import { defaultGridSize } from './utils/data-default';
  */
 export class CircleData {
   /** 逻辑直径 */
-  private logicDiameter: number;
+  logicDiameter: number;
   /** 逻辑半径 */
-  private logicRadius: number;
-  /** 直径 */
+  logicRadius: number;
+  /** 数组长 */
+  arrayLength: number;
+  /**
+   * ## 直径
+   *
+   * 根据实际的像素比计算的结果，而且，即便是在 dpr 为 1 的设备上， `diameter` 值也比 `logicDiameter` 大 1
+   */
   diameter: number;
-  /** 半径 */
-  radius: number;
 
   /** 像素点数据 */
   circleData: OriginCircleData;
@@ -45,8 +49,9 @@ export class CircleData {
 
   /** 默认背景的计数器 */
   private defaultBackgroundCount: number = 0;
+  /** dpr 与像素点色值 */
   /**
-   *
+   * 圆数据
    */
   constructor(
     private element: ElementEnvironment,
@@ -54,9 +59,9 @@ export class CircleData {
   ) {
     this.logicDiameter = this.generateLogicDiameter();
     this.logicRadius = this.logicDiameter / 2;
-    const diameter = (this.diameter = this.generateDiameter());
-    this.radius = this.diameter / 2;
-    this.image = new ImageData(diameter, diameter);
+    this.arrayLength = this.logicDiameter + 1;
+    const d = (this.diameter = this.generateDiameter());
+    this.image = new ImageData(d, d);
     this.colorStart = this.setColorStart();
     this.colorEnd = this.setColorEnd();
     this.opacityStart = this.setOpacityStart();
@@ -68,17 +73,16 @@ export class CircleData {
    * ## 构建逻辑直径
    */
   private generateLogicDiameter() {
-    return Math.floor(
-      defaultGridSize & 1 ? defaultGridSize + 1 : defaultGridSize,
-    );
+    let _v = defaultGridSize;
+    _v = Math.floor(_v);
+    return _v & 1 ? _v + 1 : _v;
   }
 
   /**
    * ## 构建直径
    */
   private generateDiameter() {
-    let diameter = Math.floor(this.logicDiameter * this.element.dpr);
-    return diameter;
+    return Math.floor(this.arrayLength * this.element.dpr);
   }
 
   /**
@@ -104,6 +108,13 @@ export class CircleData {
    */
   private setOpacityEnd(): [number, number] {
     return this.elementMeta.isDark ? [250, 230] : [240, 160];
+  }
+
+  /**
+   * ## 设置 dpr 与像素点色值
+   */
+  private setDpr4() {
+    return 4 * this.element.dpr;
   }
 
   /**
@@ -157,21 +168,23 @@ export class CircleData {
   buildImageData() {
     const dpr = this.elementMeta.dpr;
     /** 向右步进 */
-    const stepRight = this.defaultBackgroundCount % this.logicDiameter;
+    const stepRight = (this.defaultBackgroundCount % this.logicDiameter) & 0;
     /** 向下步进 */
-    const stepDown = (this.defaultBackgroundCount % this.logicDiameter) / 2;
+    const stepDown =
+      ((this.defaultBackgroundCount % this.logicDiameter) / 2) & 0;
     this.defaultBackgroundCount++;
 
-    /** 像素比转化为色值 */
     const dpr4 = 4 * dpr;
     /** 整行色值长度 */
-    const rowPixels = this.diameter * dpr4;
+    const rowPixels = this.arrayLength * dpr4;
+    /** 比物理像素大一 */
+    const slightlyLargerPhysical = this.diameter + 1;
+    /** 计算  */
     const computerPosition = (x: number, y: number) => {
-      x = x + stepRight;
-      if (x >= this.logicDiameter) x = x - this.logicDiameter;
-      y = y + stepDown;
-      if (y >= this.logicDiameter) y = y - this.logicDiameter;
-      return x * dpr4 + y * rowPixels;
+      ((x += stepRight), (y += stepDown));
+      if (x >= slightlyLargerPhysical) x -= slightlyLargerPhysical;
+      if (y >= slightlyLargerPhysical) y -= slightlyLargerPhysical;
+      return x * dpr4 + y * rowPixels * dpr; // 这里忘了 * dpr ，导致数据未能正确铺展
     };
 
     for (let i = 0, j = this.circleData.length; i < j; i++) {
@@ -201,8 +214,8 @@ export class CircleData {
 
   /** 像素点变化 */
   dprChange() {
-    const diameter = (this.diameter = this.generateDiameter());
-    this.radius = this.diameter / 2;
-    this.image = new ImageData(diameter, diameter);
+    this.setDpr4();
+    const d = (this.diameter = this.generateDiameter());
+    this.image = new ImageData(d, d);
   }
 }

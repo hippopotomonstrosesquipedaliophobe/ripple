@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Document</title>
+  </head>
+  <body>
+    <script>
+      function a0(r) {
+        const result = [];
+        for (let i = 0; i < r; i++) {
+          const a = Math.sqrt(r * r - i * i);
+          if (a < i) break;
+          result.push([i, a]);
+        }
+
+        let usePoint = result.map(([x, y]) => [r - x, r - y]);
+        usePoint = usePoint.concat(
+          usePoint
+            .reduce(
+              (previousValue, [x, y]) => {
+                if (y === previousValue.current || x == y) {
+                  return previousValue;
+                }
+                previousValue.list.push([x, y]);
+                previousValue.current = y;
+                return previousValue;
+              },
+              { current: -1, list: [] },
+            )
+            .list.toReversed()
+            .map(([x, y]) => [y, x]),
+        );
+        return usePoint;
+      }
+
+      function a2(r) {
+        const result = [];
+        for (let i = 0; i <= r; i++) {
+          const a = Math.sqrt(r * r - i * i);
+          result.push([i, a]);
+        }
+        return result;
+      }
+
+      function testRun() {
+        const radius = 4810;
+        console.time();
+        const a = a0(radius);
+        console.timeEnd();
+        console.time();
+        const b = a2(radius);
+        console.timeEnd();
+        console.log(a.length, b.length);
+        console.log(a, b);
+
+        console.log(radius);
+        console.log('----****----');
+      }
+      console.log(0);
+      (() => {
+        console.log(1);
+        return new Promise(res => {
+          console.log(2);
+          setTimeout(() => {
+            console.log(3);
+            res(true);
+            console.log(4);
+          }, 1000);
+          console.log(5);
+        });
+      })().then(res => {
+        console.log(6);
+      });
+      console.log(7);
+    </script>
+  </body>
+</html>

@@ -6,7 +6,7 @@
  * @copyright 2026 ©️ MrMudBean
  * @since 2026-01-22 14:17
  * @version 2.0.0-alpha.0
- * @lastModified 2026-12-04 09:45
+ * @lastModified 2026-12-05 22:27
  */
 
 import { isArray, isEmptyArray, isNull, isString } from '@vvi/is';

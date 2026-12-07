@@ -6,7 +6,7 @@
  * @copyright 2026 ©️ Mr.MudBean
  * @since 2026-12-02 10:39
  * @version 2.0.0
- * @lastModified 2026-12-04 20:59
+ * @lastModified 2026-12-07 12:23
  */
 
 import type { OriginCircleData } from '../types';
@@ -15,6 +15,8 @@ import type { OriginCircleData } from '../types';
  * ## 给定半径，计算出圆的边界
  * 计算是以圆心为原点，x 轴为正方向，y 轴为正方向的圆形轮廓位置
  * @param radius - 半径
+ *
+ * ## 实验证明使用该方法在计算时还没有浮点计算来的快
  */
 export function circleBoundary(radius: number): [number, number][] {
   /** 数组对 */
@@ -40,83 +42,74 @@ export function circleBoundary(radius: number): [number, number][] {
 }
 
 /**
+ * ## 计算边界
+ *
+ * 使用 `Math.sqrt` 计算边界
+ *
+ * （实际测试发现，直接让 x 跑到头，比使用一堆方法折叠强多了）
+ */
+export function calculateBoundary(radius: number): [number, number][] {
+  /** 半径的平方 */
+  const square = radius * radius;
+  const points: [number, number][] = [];
+  for (let x = 0; x <= radius; x++)
+    points.push([radius - x, radius - Math.sqrt(square - x * x)]);
+  return points;
+}
+
+/**
  * ## 是否在圆内
  *
  * @param radius - 半径
  * @returns - 返回的点为 (x, y) 的形式
  */
 export function insideCircle(radius: number): OriginCircleData {
-  const points = circleBoundary(radius).filter(([x, y]) => x <= y); // 原始边界
+  const points = calculateBoundary(radius);
   const diameter: number = radius * 2;
-  const _d = diameter - 1;
-  const _r = radius - 1;
-  /** 使用圆边界点矩阵 */
-  let usePoint: [number, number][] = points.map(([x, y]) => [_r - x, _r - y]);
-  usePoint = usePoint.concat(
-    usePoint
-      .reduce(
-        (
-          previousValue: {
-            current: number;
-            list: [number, number][];
-          },
-          [x, y],
-        ) => {
-          if (y === previousValue.current || x == y) {
-            return previousValue;
-          }
-          previousValue.list.push([x, y]);
-          previousValue.current = y;
-          return previousValue;
-        },
-        { current: -1, list: [] },
-      )
-      .list.toReversed()
-      .map(([x, y]) => [y, x]),
-  );
+
   const result: OriginCircleData = [];
-  console.log(usePoint);
   // 写 1/8 圆
-  for (const [x, minY] of usePoint) {
-    for (let y = 0; y < radius; y++) {
-      if (y <= x) {
+  for (const [x, minY] of points) {
+    for (let y = 0; y <= radius; y++) {
+      if (y <= x)
         result.push({
-          inCircle: Number(y >= minY) as 0 | 1,
+          inCircle: +(y >= minY) as 0 | 1,
           child:
-            /** （伪）圆心值 */
-            minY == _r
-              ? []
-              : /** 斜线边界 */
-                x == y
-                ? [
-                    [_d - y, y],
-                    [_d - y, _d - y],
-                    [y, _d - y],
-                  ]
-                : /** 中折线 */
-                  x == _r
+            /** 中竖线 */
+            x == radius
+              ? y == radius
+                ? [] // 圆心点
+                : [
+                    [diameter - y, radius],
+                    [radius, diameter - y],
+                    [y, radius],
+                  ] // 上竖线
+              : x == y // 斜线
+                ? x == 0
                   ? [
-                      [_d - y, _r],
-                      [_r, _d - y],
-                      [y, _r],
-                    ]
+                      [diameter, 0],
+                      [0, diameter],
+                      [diameter, diameter],
+                    ] // 顶点
                   : [
-                      [_d - x, y],
-                      [_d - y, x],
-                      [_d - y, _d - x],
-                      [_d - x, _d - y],
-                      [x, _d - y],
-                      [y, _d - x],
-                      [y, x],
-                    ],
+                      [diameter - x, y],
+                      [diameter - x, diameter - y],
+                      [x, diameter - y],
+                    ] // 三条线
+                : [
+                    [diameter - x, y],
+                    [diameter - y, x],
+                    [diameter - y, diameter - x],
+                    [diameter - x, diameter - y],
+                    [x, diameter - y],
+                    [y, diameter - x],
+                    [y, x],
+                  ],
           x,
           y,
         });
-      }
     }
   }
-
-  console.log(result);
 
   return result;
 }
