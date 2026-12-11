@@ -6,7 +6,7 @@
  * @copyright 2026 ©️ MrMudBean
  * @since 2026-01-22 03:03
  * @version 2.0.0-alpha.0
- * @lastModified 2026-12-04 13:34
+ * @lastModified 2026-12-09 20:04
  */
 
 import { loggerMiddleware, StateManager } from '@vvi/state';
@@ -285,11 +285,16 @@ export class Ripples {
     if (dun) {
       dog('执行销毁');
     }
-    this.state.destroy();
+    this.renderAction.destroy();
+
+    this.buildBackground.destroy();
     this.eventAction.destroy();
     {
       /// 销毁当前对  WebGLRenderingContext 的引用
-      if (this.gl) this.gl = null as unknown as never;
+      if (this.gl) {
+        this.gl.destroy();
+        this.gl = null as unknown as never;
+      }
     }
     if (dun) {
       dog('销毁 render 证据');
@@ -300,6 +305,7 @@ export class Ripples {
       e => (renderData[e as never] = null as never),
     );
     this.renderData = null as never;
+    this.state.destroy();
     this.elementMeta.destroy();
   }
 

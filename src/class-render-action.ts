@@ -6,7 +6,7 @@
  * @copyright 2026 ©️ MrMudBean
  * @since 2026-01-22 12:07
  * @version 2.0.0-alpha.0
- * @lastModified 2026-12-01 15:58
+ * @lastModified 2026-12-09 20:20
  */
 
 import {
@@ -50,7 +50,7 @@ export class RenderAction {
     private readonly elementMeta: ElementMeta,
     private readonly renderData: RenderData,
     private readonly buildBackground: BuildBackground,
-    private readonly rippleGl: RippleGl,
+    private rippleGl: RippleGl,
   ) {}
 
   /**
@@ -423,6 +423,9 @@ export class RenderAction {
     /**  canvas 中较大的边  */
     const maxSide: number = Math.max(pixelWidth, pixelHeight);
 
+    /**
+     * 因为波纹纹理永远是 resolution x resolution 的正方形，而 canvas 通常不是正方形
+     */
     rippleGl.renderProgram.uniforms.containerRatio = new Float32Array([
       pixelWidth / maxSide,
       pixelHeight / maxSide,
@@ -434,6 +437,13 @@ export class RenderAction {
 
   /**
    * ## 绘制
+   *
+   * - 绑定默认 Framebuffer ，也就是屏幕 canvas
+   * - viewport 设为 pixelWidth x pixelHeight
+   * - 绑定背景纹理到纹理单元 0
+   * - 绑定波纹纹理到纹理单元
+   * - 传入扰动系数、背景 UV 窗口、画布比例
+   * - 绘制四边形
    */
   draw() {
     /**  渲染数据  */
@@ -445,14 +455,16 @@ export class RenderAction {
     const { textures, backgroundTexture } = rippleGl;
     const { perturbation } = options;
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-    //
+    // 全图视口的设定，在上一行的  bindFramebuffer 中使用了 null ，则默认帧缓冲，即最终显示的 canvas。 Canvas 的实际绘制缓冲尺寸就是 pixelWidth x pixelHeight
     gl.viewport(0, 0, pixelWidth, pixelHeight);
     gl.enable(gl.BLEND);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); // 全量清理
     gl.useProgram(rippleGl.renderProgram.id);
 
     rippleGl.bindTexture(backgroundTexture, 0);
-    rippleGl.bindTexture(textures[0], 1);
+    // rippleGl.bindTexture(textures[0], 1);
+    // drop 和 update 每次都交换索引，这意味着最终绘制并没有使用 `textures[bufferReadIndex]` ，而是固定用 `textures[0]`
+    rippleGl.bindTexture(textures[rippleGl.bufferReadIndex], 1);
     gl.uniform1f(rippleGl.renderProgram.locations.perturbation, perturbation);
     gl.uniform2fv(
       rippleGl.renderProgram.locations.topLeft,
@@ -475,7 +487,8 @@ export class RenderAction {
    * ## 更新数据
    */
   update() {
-    const { element, rippleGl, elementMeta } = this;
+    const { element, rippleGl, options } = this;
+    const { resolution } = options;
     const {
       updateProgram,
       textures,
@@ -483,11 +496,9 @@ export class RenderAction {
       bufferWriteIndex,
       bufferReadIndex,
     } = rippleGl;
-    const { backgroundInfo } = elementMeta;
-    const { pixelWidth, pixelHeight } = backgroundInfo;
     const { gl } = element;
-    /** 视口设定。官网指出在 canvas 的尺寸变化时需要告知视口  */
-    gl.viewport(0, 0, pixelWidth, pixelHeight);
+    /** 这里是给 Framebuffer 挂载的纹理在初始化时设定的。因此更新波纹状态时，视口也是 resolution x resolution ,才能让片元着色器恰好写满这张波纹纹理。这里的 resolution 实际上是表示波纹模拟纹理的边上，也影响传播速度  */
+    gl.viewport(0, 0, resolution, resolution);
     /**  将给定的 WebGLFramebuffer 绑定到目标
      * - gl.FRAMEBUFFER 收集永远渲染的颜色
      * - this.Framebuffers
@@ -498,5 +509,13 @@ export class RenderAction {
     gl.useProgram(updateProgram.id!);
     rippleGl.drawQuad();
     rippleGl.swapBufferIndices();
+  }
+  /**
+   * ## 注销清理
+   */
+  destroy() {
+    if (this.rippleGl) {
+      this.rippleGl = null as any;
+    }
   }
 }

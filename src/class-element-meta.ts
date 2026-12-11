@@ -6,7 +6,7 @@
  * @copyright 2026 ©️ MrMudBean
  * @since 2026-01-21 21:32
  * @version 2.0.0-alpha.0
- * @lastModified 2026-12-04 15:50
+ * @lastModified 2026-12-10 14:03
  */
 
 import { setStyle } from '@vvi/browser';
@@ -319,7 +319,7 @@ export class ElementMeta {
   /**
    * ## 防抖设置 Canvas 的尺寸
    */
-  debounceSetCanvasSize = debounce(() => this.setCanvasSize());
+  debounceSetCanvasSize = debounce(() => this.setCanvasSize(),200);
   /**
    * ## 设置 Canvas 的尺寸
    */
@@ -365,18 +365,18 @@ export class ElementMeta {
    * ## 注销事件
    */
   destroy() {
+    this.debounceSetCanvasSize.cancel();
     this.hideCanvas(); /// 恢复父级节点的背景样式
     this.mediaQuery?.removeEventListener('change', this.mediaQueryChange);
-    {
-      // 移除父级元素的监听，防止内存泄露
-      this.mutationObserver?.takeRecords();
-      this.mutationObserver?.disconnect();
-      this.mutationObserver = null;
-      if (dun) {
-        dog(this.mutationObserver);
-      }
-      this.resizeObserver?.disconnect();
-      this.resizeObserver = null;
+
+    // 移除父级元素的监听，防止内存泄露
+    this.mutationObserver?.takeRecords();
+    this.mutationObserver?.disconnect();
+    this.mutationObserver = null;
+    if (dun) {
+      dog(this.mutationObserver);
     }
+    this.resizeObserver?.disconnect();
+    this.resizeObserver = null;
   }
 }

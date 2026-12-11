@@ -6,7 +6,7 @@
  * @copyright 2026 ©️ MrMudBean
  * @since 2026-01-22 02:44
  * @version 2.0.0-alpha.0
- * @lastModified 2026-12-07 18:25
+ * @lastModified 2026-12-11 12:03
  */
 
 import { isNull, isZero } from '@vvi/is';
@@ -16,6 +16,13 @@ import type { ElementMeta } from './class-element-meta';
 import type { RippleParam } from './class-param';
 import type { Program, Textures } from './types';
 import { dog } from './utils/dog';
+import {
+  dropProgramFragmentSource,
+  renderProgramFragmentSource,
+  renderVertexSource,
+  updateProgramFragmentSource,
+  vertexShader,
+} from './utils/gl-source';
 
 /**
  * ## webGl
@@ -28,140 +35,34 @@ export class RippleGl {
    * 该值在 init 中进行初始化
    */
   quad: WebGLBuffer = null as never;
-
+  /**  渲染程序  */
+  renderProgram!: Program;
   /**
    * ## [着色器](https://developer.mozilla.org/zh-CN/docs/Web/API/WebGLProgram)
    *
    *  该值于初始化着色器时初始化  */
-  dropProgram!: Program;
+  dropProgram: Program;
 
   /**  更新流  */
-  updateProgram!: Program;
+  updateProgram: Program;
 
   /**  纹理  */
   textures: Textures = [];
   /**  背景纹理  */
-  backgroundTexture: WebGLTexture = [];
+  backgroundTexture: WebGLTexture;
   /**  纹理数据  */
-  textureDelta!: Float32Array<ArrayBuffer>;
-  /**    */
+  textureDelta: Float32Array<ArrayBuffer>;
+  /** 帧缓冲区  */
   framebuffers: WebGLFramebuffer[] = [];
-  /**    */
+  /** 帧缓冲区数据  */
   bufferWriteIndex: number = 0;
-  /**    */
+  /**  帧缓冲区数据 */
   bufferReadIndex: number = 1;
+  /** 着色器列表，用于后面的注销程序 */
+  shaderList: WebGLShader[] = [];
 
-  /**  渲染程序  */
-  renderProgram!: Program;
-
-  /**
-   * ## 顶点着色器
-   */
-  private readonly vertexShader = `
-      attribute vec2 vertex;
-      varying vec2 coord;
-      void main() {
-        coord = vertex * 0.5 + 0.5;
-        gl_Position = vec4(vertex, 0.0, 1.0);
-      }`;
-
-  /**
-   * ## 更新程序片段源
-   */
-  private readonly updateProgramFragmentSource = `
-      precision highp float;
-
-      uniform sampler2D texture;
-      uniform vec2 delta;
-
-      varying vec2 coord;
-
-      void main() {
-        vec4 info = texture2D(texture, coord);
-  
-        vec2 dx = vec2(delta.x, 0.0);
-        vec2 dy = vec2(0.0, delta.y);
-  
-        float average = (
-          texture2D(texture, coord - dx).r +
-          texture2D(texture, coord - dy).r +
-          texture2D(texture, coord + dx).r +
-          texture2D(texture, coord + dy).r
-        ) * 0.25;
-  
-        info.g += (average - info.r) * 2.0;
-        info.g *= 0.995;
-        info.r += info.g;
-  
-        gl_FragColor = info;
-      }
-      `;
-
-  /**
-   * ## 渲染顶点源
-   */
-  private readonly renderVertexSource = `
-        precision highp float;
-
-        attribute vec2 vertex;
-        uniform vec2 topLeft;
-        uniform vec2 bottomRight;
-        uniform vec2 containerRatio;
-        varying vec2 ripplesCoord;
-        varying vec2 backgroundCoord;
-        void main() {
-          backgroundCoord = mix(topLeft, bottomRight, vertex * 0.5 + 0.5);
-          backgroundCoord.y = 1.0 - backgroundCoord.y;
-          ripplesCoord = vec2(vertex.x, -vertex.y) * containerRatio * 0.5 + 0.5;
-          gl_Position = vec4(vertex.x, -vertex.y, 0.0, 1.0);
-        }
-      `;
-  /**
-   * ## 渲染程序片段源代码
-   */
-
-  private readonly renderProgramFragmentSource = `
-        precision highp float;
-
-        uniform sampler2D samplerBackground;
-        uniform sampler2D samplerRipples;
-        uniform vec2 delta;
-
-        uniform float perturbation;
-        varying vec2 ripplesCoord;
-        varying vec2 backgroundCoord;
-
-        void main() {
-          float height = texture2D(samplerRipples, ripplesCoord).r;
-          float heightX = texture2D(samplerRipples, vec2(ripplesCoord.x + delta.x, ripplesCoord.y)).r;
-          float heightY = texture2D(samplerRipples, vec2(ripplesCoord.x, ripplesCoord.y + delta.y)).r;
-          vec3 dx = vec3(delta.x, heightX - height, 0.0);
-          vec3 dy = vec3(0.0, heightY - height, delta.y);
-          vec2 offset = -normalize(cross(dy, dx)).xz;
-          float specular = pow(max(0.0, dot(offset, normalize(vec2(-0.6, 1.0)))), 4.0);
-          gl_FragColor = texture2D(samplerBackground, backgroundCoord + offset * perturbation) + specular;
-        }`;
-  /**
-   * ## 丢弃程序片段源
-   */
-  private readonly dropProgramFragmentSource = `precision highp float;
-
-      const float PI = 3.141592653589793;
-      uniform sampler2D texture;
-      uniform vec2 center;
-      uniform float radius;
-      uniform float strength;
-
-      varying vec2 coord;
-
-      void main() {
-        vec4 info = texture2D(texture, coord);
-
-        float drop = max(0.0, 1.0 - length(center * 0.5 + 0.5 - coord) / radius);
-        drop = 0.5 - cos(drop * PI) * 0.5;
-        info.r += drop * strength;
-        gl_FragColor = info;
-      }`;
+  /** 是否已经完成了注销 */
+  disposed: boolean = false;
 
   /**
    * ## 渲染 WebGl 支持
@@ -180,24 +81,19 @@ export class RippleGl {
     private readonly elementMeta: ElementMeta,
     private readonly buildBackground: BuildBackground,
   ) {
-    this.gl = this.element.gl;
-    const { backgroundInfo } = elementMeta;
+    const gl = (this.gl = this.element.gl);
+    const { resolution } = this.options;
+    const { config } = this.element;
+    const { backgroundInfo } = this.elementMeta;
     const { pixelWidth, pixelHeight } = backgroundInfo;
-    this.gl.viewport(0, 0, pixelWidth, pixelHeight);
-    this.initGLEnvironment(); /// 初始化 GL 渲染粒子（动画）
-  }
-
-  // ++++++++++++++++++++++ 》〉》〉》〉》 初始化 GL ++++++++++++++++++++++
-
-  /**
-   * 初始化 webGL
-   */
-  private initGLEnvironment() {
-    const { options, gl, element } = this;
-    const { resolution } = options;
-    const { config } = element;
-    const _resolution = 1 / resolution;
-    this.textureDelta = new Float32Array([_resolution, _resolution]); // 纹理增量
+    /** 这里使用的是 `pixelWidth , pixelHeight` ，因为初始 viewport 对应默认的帧缓冲，也就是 canvas。真正创建波纹资源在 `initGLEnvironment` */
+    gl.viewport(0, 0, pixelWidth, pixelHeight);
+    /**
+     * ## 纹理增量
+     * 着色器里采样相邻像素的 UV
+     */
+    const delta = 1 / resolution;
+    this.textureDelta = new Float32Array([delta, delta]); // 纹理增量
     /// 加载扩展
     config.extensions.forEach(currentName => gl.getExtension(currentName));
     // 移除了在 window 监听页面尺寸变化，相反的，将监听注册在了父组件
@@ -211,6 +107,12 @@ export class RippleGl {
       ? new arrayType(resolution * resolution * 4)
       : null;
 
+    /**
+     * # 循环创建两张纹理和两个 Framebuffer
+     *
+     * 这个资源是需要清理的（TODO）
+     *
+     */
     for (let i = 0; i < 2; i++) {
       /**  初始化 WebGLTexture 对象  */
       const texture = gl.createTexture();
@@ -231,6 +133,7 @@ export class RippleGl {
         gl.TEXTURE_MAG_FILTER,
         config.linearSupport ? gl.LINEAR : gl.NEAREST,
       );
+      /** CLAMP_TO_EDGE 很重要：波纹采样邻边时，如果超出纹理边界，则使用边缘的颜色。它相当于零梯度/ Neumann 边界，波到达边界时会立即消失或环绕，而是反射 */
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
       /**
@@ -261,6 +164,11 @@ export class RippleGl {
       this.framebuffers.push(framebuffer);
     }
 
+    /**
+     * 所有模拟和绘制本质都是“对一张全屏四边形跑片元着色器”
+     *
+     * 这是三个渲染 pass 共用的顶点缓冲，也必须删除（TODO）
+     */
     // 初始化 gl 数据流
     this.quad = gl.createBuffer();
 
@@ -271,8 +179,34 @@ export class RippleGl {
       gl.STATIC_DRAW,
     );
 
-    this.initShaders();
-    this.initTexture();
+    /** 往波纹高度场注入水滴 */
+    this.dropProgram = this.createProgram(
+      vertexShader,
+      dropProgramFragmentSource,
+    );
+    /** 推进波动方程一帧 */
+    this.updateProgram = this.createProgram(
+      vertexShader,
+      updateProgramFragmentSource,
+    );
+    /**
+     * ### [指定了 uniform 变量的值](https://developer.mozilla.org/zh-CN/docs/Web/API/WebGLRenderingContext/uniform)
+     *
+     *
+     */
+    gl.uniform2fv(this.updateProgram.locations!.delta, this.textureDelta);
+    /** 把背景纹理和水波合成到屏幕 */
+    this.renderProgram = this.createProgram(
+      renderVertexSource,
+      renderProgramFragmentSource,
+    );
+    gl.uniform2fv(this.renderProgram.locations.delta, this.textureDelta);
+
+    this.backgroundTexture = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, this.backgroundTexture);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, 1);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
     // TODO ：这里有较强的耦合性，需要优化加载图片的时机
     //  设置背景
     this.buildBackground.setImage();
@@ -283,41 +217,25 @@ export class RippleGl {
   }
 
   /**
-   * ## 初始化纹理
+   * ## 处理波纹
    */
-  private initTexture() {
-    const { gl } = this;
-    const _backgroundTexture = (this.backgroundTexture = gl.createTexture());
-    gl.bindTexture(gl.TEXTURE_2D, _backgroundTexture);
-    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, 1);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
-  }
-  /**
-   * ## 初始化着色器
-   */
-  private initShaders() {
-    const { gl } = this;
+  private createRippleTargets(nextResolution: number) {
+    const { gl, element } = this;
+    const { config } = element;
 
-    this.dropProgram = this.createProgram(
-      this.vertexShader,
-      this.dropProgramFragmentSource,
-    );
-    const updateProgram = (this.updateProgram = this.createProgram(
-      this.vertexShader,
-      this.updateProgramFragmentSource,
-    ));
-    /**
-     * ### [指定了 uniform 变量的值](https://developer.mozilla.org/zh-CN/docs/Web/API/WebGLRenderingContext/uniform)
-     *
-     *
-     */
-    gl.uniform2fv(updateProgram.locations!.delta, this.textureDelta);
-    this.renderProgram = this.createProgram(
-      this.renderVertexSource,
-      this.renderProgramFragmentSource,
-    );
-    gl.uniform2fv(this.renderProgram.locations.delta, this.textureDelta);
+    this.textures.forEach(texture => gl.deleteTexture(texture));
+    this.framebuffers.forEach(framebuffer => gl.deleteFramebuffer(framebuffer));
+
+    this.textures = [];
+    this.framebuffers = [];
+    this.bufferWriteIndex = 0;
+    this.bufferReadIndex = 1;
+
+    const delta = 1 / nextResolution;
+    this.textureDelta = new Float32Array([delta, delta]);
+
+    // 重新 textImage2D / framebufferTexture2D
+    // 重新给 updateProgram 和 renderProgram 上传 delta
   }
 
   /**
@@ -325,6 +243,8 @@ export class RippleGl {
    * @param vertexSource
    * @param fragmentSource
    * @param _uniformValues
+   *
+   * 每次创建两个 shader ，需要注销
    */
   private createProgram(
     vertexSource: string,
@@ -332,24 +252,38 @@ export class RippleGl {
     _uniformValues?: string,
   ) {
     const { gl } = this;
+    /** program 也需要放到对象上以方便通过其 id 注销 */
     const program: Program = {
       id: gl.createProgram(),
       uniforms: {},
       locations: {},
     };
+    /** 编译顶点着色器 */
+    const vertexShader = this.compileSource(gl.VERTEX_SHADER, vertexSource);
+    /** 编译片段着色器 */
+    const fragmentShader = this.compileSource(
+      gl.FRAGMENT_SHADER,
+      fragmentSource,
+    );
     /**  向 WebGLProgram 添加一个片段  */
-    gl.attachShader(
-      program.id,
-      this.compileSource(gl.VERTEX_SHADER, vertexSource),
-    );
+    gl.attachShader(program.id, vertexShader);
     /**  向 WebGLProgram 添加一个顶点着色器  */
-    gl.attachShader(
-      program.id,
-      this.compileSource(gl.FRAGMENT_SHADER, fragmentSource),
-    );
+    gl.attachShader(program.id, fragmentShader);
+    /**
+     * 最佳实践：program 链接后立刻 deleteShader()
+     *
+     * shader 已经链接进 program 后，删除 shader 对象不会影响 program 使用；它们会等 program 删除时真正释放
+     */
     gl.linkProgram(program.id); /// 链接给定的 WebGLProgram ，从而完成程序的片元和顶点着色器准备
-    if (!gl.getProgramParameter(program.id, gl.LINK_STATUS))
+
+    if (!gl.getProgramParameter(program.id, gl.LINK_STATUS)) {
       throw new Error('link error: ' + gl.getProgramInfoLog(program.id));
+    }
+    {
+      /** 链接成功后，program 已经有了编译结果，shader 对象可以释放 */
+      gl.deleteShader(vertexShader);
+      gl.deleteShader(fragmentShader);
+    }
     gl.useProgram(program.id);
     gl.enableVertexAttribArray(0);
     let match;
@@ -374,13 +308,14 @@ export class RippleGl {
    * @param type
    * @param source
    */
-  private compileSource(type: GLenum, source: string) {
+  private compileSource(type: GLenum, source: string): WebGLShader {
     const { gl } = this;
     const shader = gl.createShader(type)!;
     gl.shaderSource(shader, source); /// 设置 WebGLShader 着色器
     gl.compileShader(shader); /// 编译一个着色器，使其成为二进制数据，然后就可以被 WebGLProgram 对象所使用
     if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS))
       throw new Error('compile error: ' + gl.getShaderInfoLog(shader));
+    this.shaderList.push(shader);
     return shader;
   }
   // ++++++++++++++++++++++ 初始化 GL 《〈《〈《〈《 ++++++++++++++++++++++
@@ -465,6 +400,9 @@ export class RippleGl {
    * ## 绘制 GL 数据流
    */
   drawQuad() {
+    /**
+     * WebGl 不知道“水波”是什么，但它知道“四边形”绘制一个矩形，逐个像素执行片元着色器
+     */
     const { gl } = this.element;
 
     gl.bindBuffer(gl.ARRAY_BUFFER, this.quad);
@@ -473,7 +411,18 @@ export class RippleGl {
   }
 
   /**
-   * swap 缓冲区索引
+   * ## swap 缓冲区索引
+   * 每次 `drop` 或 `update` 都是：
+   * - 读取 `textures[bufferReadIndex]`
+   * - 写入 `framebuffers[bufferWriteIndex]`
+   * - 交换索引
+   *
+   * 原因很简单： GPU 计算不能在同一个纹理上读写，所以需要两个纹理来交替读写
+   * - 一张作为这一帧的输入纹理
+   * - 一张作为下一帧的输出纹理
+   *
+   * 交换索引后，下一帧的输入纹理和上一帧的输出纹理就交换了位置，这样就完成了上一帧的计算和渲染
+   *
    */
   swapBufferIndices() {
     const { bufferWriteIndex, bufferReadIndex } = this;
@@ -492,5 +441,76 @@ export class RippleGl {
     gl.activeTexture(gl.TEXTURE0 + (unit || 0));
     /**  将给定的 WebGLTexture 绑定到目标点  */
     gl.bindTexture(gl.TEXTURE_2D, texture);
+  }
+
+  /**
+   * ## 波纹分辨率改变
+   */
+  resolutionChange() {
+    /**
+     * TODO：
+     *  这里不能这么写，这么的话将进一步放大内存泄漏问题
+     *  initGLEnvironment 不是重置，它会“再创建一套”：
+     *    - `textures.push(texture)` 继续往数组中追加
+     *    - `framebuffers.push(framebuffer)` 继续追加
+     *    - 再创建一个 `quad`
+     *    - 再创建三个 `program`
+     *    - 再创建一个 `bac,groundTexture`
+     *
+     * 正确的做法：
+     *  - 只重建波纹纹理和 FBO （framebuffer 对象）
+     *  - program、quad、backgroundTexture 保持不变
+     *  - 重建前先删除旧的波纹纹理和 FBO
+     *  - 更新 `textureDelta` 和两个 program 的  `delta` uniform
+     */
+  }
+
+  /**
+   * ## 注销
+   * `gl.createTexture()` 、`gl.createFramebuffer()` 、`gl.createProgram()` 、`gl.createBuffer()` 、`gl.createShader() 返回的看起来是普通的 JS 对象，但他们只是浏览器的句柄
+   *
+   * 真正的资源在 GPU/浏览器的 WebGL 上下文里：
+   * - 纹理像素数据（texture）
+   * - 帧缓冲区（framebuffer）
+   * - 帧缓冲区附件（framebuffer attachment）
+   * - Buffer 数据（）
+   * - 着色器程序（shader program）
+   * - 顶点数组缓冲区（vertex array buffer）
+   * - 编译后的着色器（shader）
+   * - 链接后的 program
+   *
+   * JS 的 GC 只能回收 JS 包装对象，不能保证及时释放 GPU 内存。正确的方式显示调用
+   *
+   * ```ts
+   * gl.deleteTexture(texture);
+   * gl.deleteFramebuffer(framebuffer);
+   * gl.deleteBuffer(buffer);
+   * gl.deleteProgram(program);
+   * gl.deleteShader(shader);
+   * ```
+   * 尤其是同一个 <canvas> 再次执行 getContext('webgl') 时，浏览器会返回同一个 WebGL 上下文，不会自动清空旧资源。所以反复 new Ripples(canvas) 会把旧纹理、旧 FBO 、旧 program 全部留在上下文里。
+   */
+  destroy() {
+    if (this.disposed || !this.gl) return;
+    const { gl } = this;
+    gl.useProgram(null);
+    gl.bindBuffer(gl.ARRAY_BUFFER, null);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.bindTexture(gl.TEXTURE_2D, null);
+
+    this.textures.forEach(texture => gl.deleteTexture(texture));
+    this.framebuffers.forEach(framebuffer => gl.deleteFramebuffer(framebuffer));
+
+    if (this.backgroundTexture) gl.deleteTexture(this.backgroundTexture);
+    if (this.quad) gl.deleteBuffer(this.quad);
+
+    if (this.dropProgram) gl.deleteProgram(this.dropProgram.id);
+    if (this.updateProgram) gl.deleteProgram(this.updateProgram);
+    if (this.renderProgram) gl.deleteProgram(this.renderProgram);
+
+    this.textures = [];
+    this.framebuffers = [];
+    this.backgroundTexture = null as any;
+    this.quad = null as any;
   }
 }

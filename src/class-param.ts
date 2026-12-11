@@ -6,7 +6,7 @@
  * @copyright 2026 ©️ MrMudBean
  * @since 2026-01-22 02:40
  * @version 2.0.0-alpha.0
- * @lastModified 2026-12-01 12:36
+ * @lastModified 2026-12-08 22:44
  */
 
 import { isArray, isBoolean, isString, isUndefined } from '@vvi/is';
@@ -186,6 +186,18 @@ export class RippleParam {
   /**
    * 构建使用参数的数据
    * @param _options 初始化传入参数
+   *
+   * 参数在算法中的作用：
+   * - `resolution` - 波纹纹理的变长：决定模拟网格和 delta = 1 / resolution
+   * - `perturbation` - 高度场坡度对背景采样的扰动强度。取值范围 `0.01 - 1`。 缺省 `0.01`
+   * - `dropRadius` - 水滴半径。扩散半径，缺省为 `20`
+   * - `raindropsTimeInterval` -  雨滴落下的时间间隔，单位为 ms，缺省为 `3600`
+   * - `idleFluctuations` - 闲置波动，缺省为 `true`
+   * - `interactive` - 是否与鼠标交互，缺省为 `true
+   * - `playingState` - 当前执行的状态，缺省为 `true`
+   * - `imgUrl` - 传入的背景图片，缺省为 `undefined`
+   * - `crossOrigin` - 是否跨域，缺省为 `no-cors`
+   * - `darkMode` - 当前时候为暗黑模式，缺省为 `undefined`
    */
   constructor(_options?: RipplesOptions) {
     const options = {

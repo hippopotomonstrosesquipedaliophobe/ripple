@@ -1,0 +1,18 @@
+# TODO
+
+- 处理 resolution 改变时 WebGL 涉及的初始化数据。resolution 同时影响了：
+  - 波纹纹理尺寸
+  - Framebuffer 附件尺寸
+  - gl.viewport;
+  - delta = 1 / resolution
+  - shader 中的 delta uniform
+- 优化执行的性能
+- 优化在间隔帧时生成默认的图像数据，而不是等到需要的时候才生成挤在同一帧
+- 优化默认图像渲染完成后下一次更新理应由设备的 performance.now() 来控制为不是使用 setTimeout
+- set 实际更新的值并没有更新到 options 上，可能出现错误
+
+## 已办
+
+- webGL 的回收
+- rAF 没有停止标志（或者说应该在设置暂停时停止 rAF ）
+- 实际默认值与文档/注释不一致问题

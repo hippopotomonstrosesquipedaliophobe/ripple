@@ -31,6 +31,7 @@ const ignorePattern = [
   'yarn.lock',
   '.docusaurus',
   '.wrangler',
+  '.codebuddy',
 ];
 
 export default [
@@ -187,7 +188,6 @@ export default [
       ],
     },
   },
-
   // 4. 关闭 Prettier 冲突规则（必须，用 Prettier 时）
   prettierConfig,
   //  5 文件特定覆盖

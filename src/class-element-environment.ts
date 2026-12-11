@@ -6,7 +6,7 @@
  * @copyright 2026 ©️ MrMudBean
  * @since 2026-01-26 01:24
  * @version 2.0.0-alpha.0
- * @lastModified 2026-12-01 18:55
+ * @lastModified 2026-12-09 16:21
  */
 
 import { isNaN, isNull, isNumber } from '@vvi/is';
@@ -61,7 +61,14 @@ export class ElementEnvironment {
     }
     this.gl = gl;
     this.glExtensions = this.initializeExtensions();
-    /**  如果不支持浮点扩展，我们可以提前退出  */
+    /**
+     *  如果不支持浮点扩展，我们可以提前退出
+     *  波纹状态保存连续、可正可负的数值
+     * - `r` - 通道保存高度
+     * - `g` - 通道保存速度
+     * - `b` - 通道保存衰减
+     * - `a` - 通道保存时间
+     */
     if (this.glExtensions?.OES_texture_float)
       this.config = this.initializeConfig();
     else {
@@ -70,7 +77,10 @@ export class ElementEnvironment {
       throw new Error(msg);
     }
   }
-  /** 初始化 extensions  */
+  /**
+   * ## 初始化 extensions  
+   *
+   */
   private initializeExtensions() {
     const result = Object.fromEntries(
       [
@@ -92,6 +102,8 @@ export class ElementEnvironment {
    * ## 执行的配置数据
    * 该方法**并不总是能如期执行**：
    *  - 设备不支持构建 webGl 环境时将抛出错误
+   *
+   *  创建一个 `32 x 32` 测试纹理和 Framebuffer ，检测 `FLOAT` 或 `HALE_FLOAT_OES` 是否能作为颜色附件
    */
   private initializeConfig() {
     /**  配置  */
@@ -113,12 +125,24 @@ export class ElementEnvironment {
         ),
       );
     }
+    /**
+     * 这里生成的纹理和帧缓冲区是无用的，但它们是必要的，以便我们可以检查
+     * 是否支持某些扩展。
+     *
+     * 但是这里的资源在检测完毕后并没有删除，也没有保存到成员字段中，因此之后已经无法访问，这两个对象应当在检测结束后立即删除并解绑
+     */
     /** 纹理   */
     const texture = gl.createTexture();
     /**  数据流  */
     const framebuffer = gl.createFramebuffer();
     gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer);
     gl.bindTexture(gl.TEXTURE_2D, texture);
+    {
+      /** 检测资源的释放。否则每一次初始化都泄漏一点 */
+      gl.deleteFramebuffer(framebuffer);
+      gl.deleteTexture(texture);
+    }
+    /** 纹理过滤器 */
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);

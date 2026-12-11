@@ -6,7 +6,7 @@
  * @copyright 2026 ©️ MrMudBean
  * @since 2026-01-23 01:23
  * @version 2.0.0-alpha.0
- * @lastModified 2026-12-07 18:02
+ * @lastModified 2026-12-09 20:21
  */
 
 import type { BuildBackground } from './class-build-background';
@@ -39,7 +39,7 @@ export class EventAction {
     private readonly elementMeta: ElementMeta,
     private readonly renderData: RenderData,
     private readonly buildBackground: BuildBackground,
-    private readonly rippleGl: RippleGl,
+    private rippleGl: RippleGl,
     private readonly renderAction: RenderAction,
   ) {
     this.beginWork = this.beginWork.bind(this); // 防丢
@@ -168,14 +168,27 @@ export class EventAction {
   }
 
   /**
-   *  触发滴落效果
+   * ## 触发滴落效果
+   *
    * @param x 横坐标
    * @param y 纵坐标
    * @param radius
    * @param strength
    */
   drop(x: number, y: number, radius: number, strength: number) {
-    const { rippleGl, elementMeta } = this;
+    /**
+     * 它做了这么几件事：
+     * - 把鼠标/触摸位置从 CSS 坐标转化为归一化的水滴中心
+     * - 把 `dropRadius` 按元素最长边归一化
+     * - viewport 设定 `resolution x resolution`
+     * - 绑定写入 Framebuffer
+     * - 绑定写入纹理
+     * - 使用 `dropProgram` 渲染水滴
+     * - 绘制四边形
+     * - 交换读写 Framebuffer 索引
+     */
+    const { rippleGl, elementMeta, options } = this;
+    const { resolution } = options;
     const {
       gl,
       dropProgram,
@@ -185,16 +198,25 @@ export class EventAction {
       bufferReadIndex,
     } = rippleGl;
     const { backgroundInfo } = elementMeta;
-    const { styleWidth, styleHeight, pixelHeight, pixelWidth } = backgroundInfo;
+    const { styleWidth, styleHeight } = backgroundInfo;
     /**  元素较长的一边  */
     const longestSide = Math.max(styleWidth, styleHeight);
     radius = radius / longestSide;
-    const dropPosition = new Float32Array([
+    /**
+     * ## 归一化坐标
+     * 将鼠标/触摸位置从 CSS 坐标转化为归一化的水滴中心。
+     * 这一步把 CSS 像素坐标转换到以元素最长边喂基准的坐标
+     * - x 轴被影射到大致 `[-1, 1]`
+     * - y 轴翻转，因为 DOM 的 y 向下，而 WebGL 纹理坐标通常 y 向上
+     */
+    const center = [
       (2 * x - styleWidth) / longestSide,
       (styleHeight - 2 * y) / longestSide,
-    ]);
+    ];
+    /** 转化后的雨滴位置信息 */
+    const dropPosition = new Float32Array(center);
 
-    gl.viewport(0, 0, pixelWidth, pixelHeight);
+    gl.viewport(0, 0, resolution, resolution); //
     gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffers[bufferWriteIndex]);
     rippleGl.bindTexture(textures[bufferReadIndex]);
     gl.useProgram(dropProgram.id);
@@ -230,8 +252,6 @@ export class EventAction {
     const { renderData, options, renderAction } = this;
     const { playingState, lastRunningState } = options;
 
-    renderData.animationFrameId = requestAnimationFrame(() => this.beginWork());
-
     if (dun) {
       dog('测试执行', playingState, lastRunningState);
     }
@@ -255,6 +275,11 @@ export class EventAction {
     } else {
       // 上一次是停止状态，当前依旧是停止状态
     }
+
+    // 如果当前已经被销毁，则直接返回
+    if (this.rippleGl.disposed) return;
+
+    renderData.animationFrameId = requestAnimationFrame(() => this.beginWork());
   }
 
   /** 执行（无状态，管你是正常执行还是反向销毁） */
@@ -343,6 +368,9 @@ export class EventAction {
       if (dun) {
         dog('移除监听者失败', error);
       }
+    }
+    if (this.rippleGl) {
+      this.rippleGl = null as any;
     }
   }
 }

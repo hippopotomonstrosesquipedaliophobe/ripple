@@ -3,7 +3,7 @@
  * @file types.ts
  * @since  周二  12/17/2024
  * @description BackgroundRipples 的类型声明文件
- * @lastModified 2026-12-04 20:24
+ * @lastModified 2026-12-10 14:05
  */
 
 /**
@@ -95,7 +95,7 @@ export type RipplesUseOptions = {
    *
    * 单位为 ms
    *
-   * 缺省值为 `3600`
+   * 缺省值为 `3650`
    *
    *
    * 可设置区间为 `10 ~ 12000`
@@ -205,7 +205,7 @@ export interface RipplesDefaultData {
    *
    * 该值**还将影响无背景设置时默认背景的*切换频率***，几乎每两个雨滴落下就会切换一次背景
    */
-  raindropsTimeInterval: 3600;
+  raindropsTimeInterval: 3650;
   /**
    * ## 闲置波动
    *

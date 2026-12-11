@@ -6,7 +6,7 @@
  * @copyright 2026 ©️ MrMudBean
  * @since 2026-01-22 14:17
  * @version 2.0.0-alpha.0
- * @lastModified 2026-12-05 22:27
+ * @lastModified 2026-12-09 20:02
  */
 
 import { isArray, isEmptyArray, isNull, isString } from '@vvi/is';
@@ -60,6 +60,11 @@ export class BuildBackground {
 
   /** 构建默认的使用的数据 */
   private circleData: CircleData;
+
+  /**
+   * ## 当前图片数据（方便注销）
+   */
+  currentImage: HTMLImageElement | null = null;
 
   /**
    * ## 背景构建
@@ -421,6 +426,7 @@ export class BuildBackground {
     }
     // 从新图像加载纹理。
     const image = createImageBySrc(newImageSource, styleWidth, styleHeight);
+    this.currentImage = image;
     image.onload = () => {
       if (image.naturalWidth === 0 || image.naturalHeight === 0) {
         if (dun) {
@@ -678,5 +684,15 @@ export class BuildBackground {
     return (
       (isString(imgUrl) && imgUrl) || extractUrl(lastUseStyle?.backgroundImage)
     );
+  }
+
+  /**
+   * ## 注销
+   */
+  destroy() {
+    if (this.currentImage) {
+      this.currentImage.onload = null;
+      this.currentImage.onerror = null;
+    }
   }
 }
