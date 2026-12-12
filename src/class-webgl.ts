@@ -6,7 +6,7 @@
  * @copyright 2026 ©️ MrMudBean
  * @since 2026-01-22 02:44
  * @version 2.0.0-alpha.0
- * @lastModified 2026-12-11 12:03
+ * @lastModified 2026-12-12 14:17
  */
 
 import { isNull, isZero } from '@vvi/is';
@@ -50,8 +50,8 @@ export class RippleGl {
   textures: Textures = [];
   /**  背景纹理  */
   backgroundTexture: WebGLTexture;
-  /**  纹理数据  */
-  textureDelta: Float32Array<ArrayBuffer>;
+  /**  纹理数据（由 createRippleTargets 赋值） */
+  textureDelta!: Float32Array<ArrayBuffer>;
   /** 帧缓冲区  */
   framebuffers: WebGLFramebuffer[] = [];
   /** 帧缓冲区数据  */
@@ -63,6 +63,13 @@ export class RippleGl {
 
   /** 是否已经完成了注销 */
   disposed: boolean = false;
+
+  /**
+   * 当前波纹纹理 / FBO 在 GPU 上真实分配的分辨率。
+   * 与 `options.resolution` 区分：后者是用户声明值（可能被 setter 拒绝），
+   * 前者用于判断是否需要重建，初始值 0 表示尚未创建。
+   */
+  private activeResolution: number = 0;
 
   /**
    * ## 渲染 WebGl 支持
@@ -88,12 +95,6 @@ export class RippleGl {
     const { pixelWidth, pixelHeight } = backgroundInfo;
     /** 这里使用的是 `pixelWidth , pixelHeight` ，因为初始 viewport 对应默认的帧缓冲，也就是 canvas。真正创建波纹资源在 `initGLEnvironment` */
     gl.viewport(0, 0, pixelWidth, pixelHeight);
-    /**
-     * ## 纹理增量
-     * 着色器里采样相邻像素的 UV
-     */
-    const delta = 1 / resolution;
-    this.textureDelta = new Float32Array([delta, delta]); // 纹理增量
     /// 加载扩展
     config.extensions.forEach(currentName => gl.getExtension(currentName));
     // 移除了在 window 监听页面尺寸变化，相反的，将监听注册在了父组件
@@ -101,18 +102,102 @@ export class RippleGl {
     // this.updateSize = this.updateSize.bind(this); /// 大哥说这样可以让绘制框变成新的
     // window.addEventListener('resize', this.updateSize);
 
-    // TODO
-    const arrayType = config.arrayType;
-    const textureData = arrayType
-      ? new arrayType(resolution * resolution * 4)
-      : null;
+    /**
+     * 波纹纹理与 FBO 只依赖 resolution，统一交给 createRippleTargets 创建。
+     * 首次调用时旧数组为空、删除操作为空操作；resolution 变化时也复用同一实现。
+     */
+    this.createRippleTargets(resolution);
 
     /**
-     * # 循环创建两张纹理和两个 Framebuffer
+     * 所有模拟和绘制本质都是“对一张全屏四边形跑片元着色器”
      *
-     * 这个资源是需要清理的（TODO）
-     *
+     * 这是三个渲染 pass 共用的顶点缓冲，也必须删除（TODO）
      */
+    // 初始化 gl 数据流
+    this.quad = gl.createBuffer();
+
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.quad);
+    gl.bufferData(
+      gl.ARRAY_BUFFER,
+      new Float32Array([-1, -1, +1, -1, +1, +1, -1, +1]),
+      gl.STATIC_DRAW,
+    );
+
+    /** 往波纹高度场注入水滴 */
+    this.dropProgram = this.createProgram(
+      vertexShader,
+      dropProgramFragmentSource,
+    );
+    /** 推进波动方程一帧 */
+    this.updateProgram = this.createProgram(
+      vertexShader,
+      updateProgramFragmentSource,
+    );
+    /** 把背景纹理和水波合成到屏幕 */
+    this.renderProgram = this.createProgram(
+      renderVertexSource,
+      renderProgramFragmentSource,
+    );
+    /**
+     * ### [指定了 uniform 变量的值](https://developer.mozilla.org/zh-CN/docs/Web/API/WebGLRenderingContext/uniform)
+     *
+     * 三个 program 创建完成后统一上传 delta。uniform 作用于「当前 useProgram 的程序」，
+     * 这里显式切换 program，避免依赖 createProgram 遗留的状态。
+     */
+    this.uploadDeltaUniforms();
+
+    this.backgroundTexture = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, this.backgroundTexture);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, 1);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    // TODO ：这里有较强的耦合性，需要优化加载图片的时机
+    //  设置背景
+    this.buildBackground.setImage();
+    // 设置透明背景色
+    gl.clearColor(0, 0, 0, 0);
+    // 设置颜色的混合方式
+    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+  }
+
+  /**
+   * ## 创建 / 重建波纹纹理与 FBO
+   *
+   * 只处理依赖 resolution 的资源：两张波纹纹理、两个 FBO、`textureDelta` 和双缓冲索引。
+   * `quad`、program、`backgroundTexture` 与 resolution 无关，仅由构造函数创建一次。
+   *
+   * 该方法幂等：先删除旧纹理与 FBO 再重建。首次由构造函数调用时旧数组为空，
+   * 删除是空操作；分辨率变化时复用同一实现，避免重复 new 一套资源造成泄漏。
+   *
+   * @param nextResolution 新的波纹纹理边长（正方形）
+   */
+  private createRippleTargets(nextResolution: number) {
+    const { gl, element } = this;
+    const { config } = element;
+
+    /** WebGL 删除仍绑定的对象会自动解绑，但是为了避免依赖实现细节，建议在删除前显式 */
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.bindTexture(gl.TEXTURE_2D, null);
+
+    /** 先释放旧纹理与 FBO，防止反复改分辨率时显存泄漏 */
+    this.textures.forEach(texture => gl.deleteTexture(texture));
+    this.framebuffers.forEach(framebuffer => gl.deleteFramebuffer(framebuffer));
+    this.textures = [];
+    this.framebuffers = [];
+    /** 重置双缓冲索引，从干净的读写目标开始 */
+    this.bufferWriteIndex = 0;
+    this.bufferReadIndex = 1;
+
+    /** 纹理增量：着色器采样相邻像素的 UV 步长，delta = 1 / resolution */
+    const delta = 1 / nextResolution;
+    this.textureDelta = new Float32Array([delta, delta]);
+
+    const arrayType = config.arrayType;
+    const textureData = arrayType
+      ? new arrayType(nextResolution * nextResolution * 4)
+      : null;
+
+    /** 循环创建两张纹理和两个 Framebuffer */
     for (let i = 0; i < 2; i++) {
       /**  初始化 WebGLTexture 对象  */
       const texture = gl.createTexture();
@@ -145,8 +230,8 @@ export class RippleGl {
         gl.TEXTURE_2D,
         0,
         gl.RGBA,
-        resolution,
-        resolution,
+        nextResolution,
+        nextResolution,
         0,
         gl.RGBA,
         config.type,
@@ -163,79 +248,22 @@ export class RippleGl {
       this.textures.push(texture);
       this.framebuffers.push(framebuffer);
     }
-
-    /**
-     * 所有模拟和绘制本质都是“对一张全屏四边形跑片元着色器”
-     *
-     * 这是三个渲染 pass 共用的顶点缓冲，也必须删除（TODO）
-     */
-    // 初始化 gl 数据流
-    this.quad = gl.createBuffer();
-
-    gl.bindBuffer(gl.ARRAY_BUFFER, this.quad);
-    gl.bufferData(
-      gl.ARRAY_BUFFER,
-      new Float32Array([-1, -1, +1, -1, +1, +1, -1, +1]),
-      gl.STATIC_DRAW,
-    );
-
-    /** 往波纹高度场注入水滴 */
-    this.dropProgram = this.createProgram(
-      vertexShader,
-      dropProgramFragmentSource,
-    );
-    /** 推进波动方程一帧 */
-    this.updateProgram = this.createProgram(
-      vertexShader,
-      updateProgramFragmentSource,
-    );
-    /**
-     * ### [指定了 uniform 变量的值](https://developer.mozilla.org/zh-CN/docs/Web/API/WebGLRenderingContext/uniform)
-     *
-     *
-     */
-    gl.uniform2fv(this.updateProgram.locations!.delta, this.textureDelta);
-    /** 把背景纹理和水波合成到屏幕 */
-    this.renderProgram = this.createProgram(
-      renderVertexSource,
-      renderProgramFragmentSource,
-    );
-    gl.uniform2fv(this.renderProgram.locations.delta, this.textureDelta);
-
-    this.backgroundTexture = gl.createTexture();
-    gl.bindTexture(gl.TEXTURE_2D, this.backgroundTexture);
-    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, 1);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
-    // TODO ：这里有较强的耦合性，需要优化加载图片的时机
-    //  设置背景
-    this.buildBackground.setImage();
-    // 设置透明背景色
-    gl.clearColor(0, 0, 0, 0);
-    // 设置颜色的混合方式
-    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+    /** 记录 GPU 上实际分配的尺寸 */
+    this.activeResolution = nextResolution;
   }
 
   /**
-   * ## 处理波纹
+   * ## 上传纹理增量到两个 program
+   *
+   * `uniform2fv` 作用于「当前 useProgram 的程序」，所以必须逐个显式切换 program，
+   * 不能依赖 createProgram 结束时遗留的 program 状态。
    */
-  private createRippleTargets(nextResolution: number) {
-    const { gl, element } = this;
-    const { config } = element;
-
-    this.textures.forEach(texture => gl.deleteTexture(texture));
-    this.framebuffers.forEach(framebuffer => gl.deleteFramebuffer(framebuffer));
-
-    this.textures = [];
-    this.framebuffers = [];
-    this.bufferWriteIndex = 0;
-    this.bufferReadIndex = 1;
-
-    const delta = 1 / nextResolution;
-    this.textureDelta = new Float32Array([delta, delta]);
-
-    // 重新 textImage2D / framebufferTexture2D
-    // 重新给 updateProgram 和 renderProgram 上传 delta
+  private uploadDeltaUniforms() {
+    const { gl } = this;
+    gl.useProgram(this.updateProgram.id!);
+    gl.uniform2fv(this.updateProgram.locations.delta, this.textureDelta);
+    gl.useProgram(this.renderProgram.id!);
+    gl.uniform2fv(this.renderProgram.locations.delta, this.textureDelta);
   }
 
   /**
@@ -445,24 +473,19 @@ export class RippleGl {
 
   /**
    * ## 波纹分辨率改变
+   *
+   * 只重建依赖 resolution 的纹理 / FBO / textureDelta，并同步两个 program 的 delta；
+   * program、quad、backgroundTexture 保持不变。viewport 由 `update()` / `drop()` 每帧
+   * 按 `options.resolution` 重设，无需在这里处理。
    */
   resolutionChange() {
-    /**
-     * TODO：
-     *  这里不能这么写，这么的话将进一步放大内存泄漏问题
-     *  initGLEnvironment 不是重置，它会“再创建一套”：
-     *    - `textures.push(texture)` 继续往数组中追加
-     *    - `framebuffers.push(framebuffer)` 继续追加
-     *    - 再创建一个 `quad`
-     *    - 再创建三个 `program`
-     *    - 再创建一个 `bac,groundTexture`
-     *
-     * 正确的做法：
-     *  - 只重建波纹纹理和 FBO （framebuffer 对象）
-     *  - program、quad、backgroundTexture 保持不变
-     *  - 重建前先删除旧的波纹纹理和 FBO
-     *  - 更新 `textureDelta` 和两个 program 的  `delta` uniform
-     */
+    if (this.disposed) return;
+    /** 读取校验后的值：set() 传入的非法值会被 RippleParam 的 setter 拒绝 */
+    const nextResolution = this.options.resolution;
+    /** 与 GPU 上实际分配的尺寸一致时不做无谓重建 */
+    if (nextResolution === this.activeResolution) return;
+    this.createRippleTargets(nextResolution);
+    this.uploadDeltaUniforms();
   }
 
   /**
@@ -505,12 +528,13 @@ export class RippleGl {
     if (this.quad) gl.deleteBuffer(this.quad);
 
     if (this.dropProgram) gl.deleteProgram(this.dropProgram.id);
-    if (this.updateProgram) gl.deleteProgram(this.updateProgram);
-    if (this.renderProgram) gl.deleteProgram(this.renderProgram);
+    if (this.updateProgram) gl.deleteProgram(this.updateProgram.id);
+    if (this.renderProgram) gl.deleteProgram(this.renderProgram.id);
 
     this.textures = [];
     this.framebuffers = [];
     this.backgroundTexture = null as any;
     this.quad = null as any;
+    this.disposed = true;
   }
 }

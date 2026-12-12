@@ -6,7 +6,7 @@
  * @copyright 2026 ©️ MrMudBean
  * @since 2026-01-22 14:17
  * @version 2.0.0-alpha.0
- * @lastModified 2026-12-09 20:02
+ * @lastModified 2026-12-12 09:32
  */
 
 import { isArray, isEmptyArray, isNull, isString } from '@vvi/is';
@@ -68,10 +68,10 @@ export class BuildBackground {
 
   /**
    * ## 背景构建
-   * @param options 用户设定参数
+   * @param options - 用户设定参数
    * @param element - 环境信息
-   * @param elementMeta canvas 数据
-   * @param renderData 渲染使用数据
+   * @param elementMeta - canvas 数据
+   * @param renderData - 渲染使用数据
    */
   constructor(
     private readonly options: RippleParam,

@@ -6,7 +6,7 @@
  * @copyright 2026 ©️ MrMudBean
  * @since 2026-01-26 01:24
  * @version 2.0.0-alpha.0
- * @lastModified 2026-12-09 16:21
+ * @lastModified 2026-12-12 14:13
  */
 
 import { isNaN, isNull, isNumber } from '@vvi/is';
@@ -135,13 +135,17 @@ export class ElementEnvironment {
     const texture = gl.createTexture();
     /**  数据流  */
     const framebuffer = gl.createFramebuffer();
+
     gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer);
     gl.bindTexture(gl.TEXTURE_2D, texture);
-    {
-      /** 检测资源的释放。否则每一次初始化都泄漏一点 */
-      gl.deleteFramebuffer(framebuffer);
-      gl.deleteTexture(texture);
-    }
+
+    // 设置参数、textImage2D、framebufferTexture2D、checkFramebufferStatus
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.bindTexture(gl.TEXTURE_2D, null);
+    /** 检测资源的释放。否则每一次初始化都泄漏一点 */
+    gl.deleteFramebuffer(framebuffer);
+    gl.deleteTexture(texture);
+
     /** 纹理过滤器 */
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);

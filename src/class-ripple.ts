@@ -6,7 +6,7 @@
  * @copyright 2026 ©️ MrMudBean
  * @since 2026-01-22 03:03
  * @version 2.0.0-alpha.0
- * @lastModified 2026-12-09 20:04
+ * @lastModified 2026-12-12 14:01
  */
 
 import { loggerMiddleware, StateManager } from '@vvi/state';
@@ -357,7 +357,8 @@ export class Ripples {
     // 数仓更新
     this.state.dispatch({
       type: property,
-      payload: value,
+      // 这里需要是经过 `param` 处理过的值，会过滤和校验值
+      payload: this.options[property],
     });
     if (dun) {
       dog('已通知家属');
@@ -421,6 +422,15 @@ export class Ripples {
         if (newValue) {
           this.eventAction.reloadBackground();
         }
+      },
+      /** 波纹分辨率变化：重建纹理 / FBO 并同步 delta */
+      resolution: () => {
+        if (dun) {
+          dog('哇。订阅消息来的数据耶', '！这次是波纹分辨率发生了变化');
+        }
+        // 不直接用订阅值：set() dispatch 的是未校验的原始值，
+        // 非法值会被 RippleParam 拒绝，resolutionChange 内部读取校验后的 options.resolution
+        this.gl.resolutionChange();
       },
     });
   }

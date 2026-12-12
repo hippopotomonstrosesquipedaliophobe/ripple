@@ -6,7 +6,7 @@
  * @copyright 2026 ©️ MrMudBean
  * @since 2026-01-22 02:40
  * @version 2.0.0-alpha.0
- * @lastModified 2026-12-08 22:44
+ * @lastModified 2026-12-12 13:54
  */
 
 import { isArray, isBoolean, isString, isUndefined } from '@vvi/is';
@@ -78,7 +78,7 @@ export class RippleParam {
    * 纹理的尺寸，该项目中该值为纹理的宽和高
    */
   set resolution(value: number) {
-    if (value < 100 || value > 550) return;
+    if (!Number.isInteger(value) || value < 100 || value > 550) return;
     this._resolution = value;
   }
   /**
