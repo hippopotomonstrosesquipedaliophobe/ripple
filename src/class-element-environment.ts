@@ -6,10 +6,11 @@
  * @copyright 2026 ©️ MrMudBean
  * @since 2026-01-26 01:24
  * @version 2.0.0-alpha.0
- * @lastModified 2026-12-12 14:13
+ * @lastModified 2026-12-12 20:49
  */
 
 import { isNaN, isNull, isNumber } from '@vvi/is';
+import type { P } from './class-performance';
 import { MaxDpr, MinDpr } from './utils/data-default';
 import { dog } from './utils/dog';
 
@@ -48,10 +49,16 @@ export class ElementEnvironment {
    *
    * @param canvas 画布元素
    */
-  constructor(public readonly canvas: HTMLCanvasElement) {
+  constructor(
+    public readonly canvas: HTMLCanvasElement,
+    private p: P,
+  ) {
     this.parentNode = canvas.parentElement ?? globalThis?.document?.body;
     if (!this.parentNode) {
       throw new Error('未捕获到 canvas 的父级节点元素');
+    }
+    if (dun) {
+      this.p.tag();
     }
     this._dpr = this.getCurrentDpr(); // 初始化设备像素比
     const gl: WebGLRenderingContext | null = this.canvas.getContext('webgl');
@@ -75,6 +82,9 @@ export class ElementEnvironment {
       const msg = '初始化配置出现问题，当前环境不支持 WebGl 渲染';
       if (dun) dog.error(msg);
       throw new Error(msg);
+    }
+    if (dun) {
+      this.p.tag('初始化元素环境');
     }
   }
   /**
@@ -139,13 +149,6 @@ export class ElementEnvironment {
     gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer);
     gl.bindTexture(gl.TEXTURE_2D, texture);
 
-    // 设置参数、textImage2D、framebufferTexture2D、checkFramebufferStatus
-    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-    gl.bindTexture(gl.TEXTURE_2D, null);
-    /** 检测资源的释放。否则每一次初始化都泄漏一点 */
-    gl.deleteFramebuffer(framebuffer);
-    gl.deleteTexture(texture);
-
     /** 纹理过滤器 */
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
@@ -185,6 +188,13 @@ export class ElementEnvironment {
     }
 
     if (config === null) throw new Error('没有支持的 WebGl 环境');
+
+    // 设置参数、textImage2D、framebufferTexture2D、checkFramebufferStatus
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.bindTexture(gl.TEXTURE_2D, null);
+    /** 检测资源的释放。否则每一次初始化都泄漏一点 */
+    gl.deleteFramebuffer(framebuffer);
+    gl.deleteTexture(texture);
     return config;
   }
 

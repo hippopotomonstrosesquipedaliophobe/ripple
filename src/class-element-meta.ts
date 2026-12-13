@@ -6,7 +6,7 @@
  * @copyright 2026 ©️ MrMudBean
  * @since 2026-01-21 21:32
  * @version 2.0.0-alpha.0
- * @lastModified 2026-12-10 14:03
+ * @lastModified 2026-12-12 21:01
  */
 
 import { setStyle } from '@vvi/browser';
@@ -15,6 +15,7 @@ import type { StateManager } from '@vvi/state';
 import { debounce, enArr } from '@vvi/utils';
 import type { ElementEnvironment } from './class-element-environment';
 import type { RippleParam } from './class-param';
+import type { P } from './class-performance';
 import type { BackgroundInfo, OriginStyle, RippleState } from './types';
 import { defaultBackgroundInfo } from './utils/data-default';
 import { dog } from './utils/dog';
@@ -90,7 +91,11 @@ export class ElementMeta {
     private readonly options: RippleParam,
     private readonly element: ElementEnvironment,
     private readonly state: StateManager<RippleState>,
+    private readonly p: P,
   ) {
+    if (dun) {
+      this.p.tag();
+    }
     this.dpr = this.element.dpr; // 获取设备像素比
     this.setCurrentSize(); //  设置当前的尺寸
     this.mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
@@ -100,6 +105,9 @@ export class ElementMeta {
     // 想不明白为什么初始化之前还要放到 class-event-action 中
     this.originStyle = this.lastUseStyle = this.getBackgroundStyles();
     this.initializeResizeObserve(); // 初始化监听父级元素的属性变换（尺寸、样式）
+    if (dun) {
+      this.p.tag('初始化元素元数据');
+    }
   }
 
   /**
@@ -319,7 +327,7 @@ export class ElementMeta {
   /**
    * ## 防抖设置 Canvas 的尺寸
    */
-  debounceSetCanvasSize = debounce(() => this.setCanvasSize(),200);
+  debounceSetCanvasSize = debounce(() => this.setCanvasSize(), 200);
   /**
    * ## 设置 Canvas 的尺寸
    */

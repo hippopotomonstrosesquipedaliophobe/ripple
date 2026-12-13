@@ -6,12 +6,13 @@
  * @copyright 2026 ©️ MrMudBean
  * @since 2026-01-22 02:56
  * @version 2.0.0-alpha.0
- * @lastModified 2026-11-30 14:47
+ * @lastModified 2026-12-12 21:35
  */
 
 import { createBezier } from '@vvi/utils';
 import type { ElementMeta } from './class-element-meta';
 import type { RippleParam } from './class-param';
+import type { P } from './class-performance';
 import { dog } from './utils/dog';
 
 /**
@@ -60,6 +61,7 @@ export class RenderData {
   constructor(
     private readonly options: RippleParam,
     private readonly elementMeta: ElementMeta,
+    private p: P,
   ) {}
 
   /**

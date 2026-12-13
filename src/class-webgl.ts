@@ -6,7 +6,7 @@
  * @copyright 2026 ©️ MrMudBean
  * @since 2026-01-22 02:44
  * @version 2.0.0-alpha.0
- * @lastModified 2026-12-12 14:17
+ * @lastModified 2026-12-13 21:42
  */
 
 import { isNull, isZero } from '@vvi/is';
@@ -14,6 +14,7 @@ import type { BuildBackground } from './class-build-background';
 import type { ElementEnvironment } from './class-element-environment';
 import type { ElementMeta } from './class-element-meta';
 import type { RippleParam } from './class-param';
+import type { P } from './class-performance';
 import type { Program, Textures } from './types';
 import { dog } from './utils/dog';
 import {
@@ -81,18 +82,23 @@ export class RippleGl {
    * @param options 用户使用参数
    * @param elementMeta 传入 canvas 元素来初始化必要的数据
    * @param buildBackground
+   * @param p -
    */
   constructor(
     private readonly element: ElementEnvironment,
     private readonly options: RippleParam,
     private readonly elementMeta: ElementMeta,
     private readonly buildBackground: BuildBackground,
+    private readonly p: P,
   ) {
     const gl = (this.gl = this.element.gl);
     const { resolution } = this.options;
     const { config } = this.element;
     const { backgroundInfo } = this.elementMeta;
     const { pixelWidth, pixelHeight } = backgroundInfo;
+    if (dun) {
+      this.p.tag();
+    }
     /** 这里使用的是 `pixelWidth , pixelHeight` ，因为初始 viewport 对应默认的帧缓冲，也就是 canvas。真正创建波纹资源在 `initGLEnvironment` */
     gl.viewport(0, 0, pixelWidth, pixelHeight);
     /// 加载扩展
@@ -158,6 +164,9 @@ export class RippleGl {
     gl.clearColor(0, 0, 0, 0);
     // 设置颜色的混合方式
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+    if (dun) {
+      this.p.tag('webGL 初始化');
+    }
   }
 
   /**
@@ -476,7 +485,7 @@ export class RippleGl {
    *
    * 只重建依赖 resolution 的纹理 / FBO / textureDelta，并同步两个 program 的 delta；
    * program、quad、backgroundTexture 保持不变。viewport 由 `update()` / `drop()` 每帧
-   * 按 `options.resolution` 重设，无需在这里处理。
+   * 按 `options.resolution` 重设，无需在这里处理。（这个过程发生在同一个 task 里同步重建好 GPU 资源。等下一帧 rAF 跑起来，值和资源已经是最新的了）
    */
   resolutionChange() {
     if (this.disposed) return;

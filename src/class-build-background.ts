@@ -6,7 +6,7 @@
  * @copyright 2026 ©️ MrMudBean
  * @since 2026-01-22 14:17
  * @version 2.0.0-alpha.0
- * @lastModified 2026-12-12 09:32
+ * @lastModified 2026-12-13 13:11
  */
 
 import { isArray, isEmptyArray, isNull, isString } from '@vvi/is';
@@ -15,6 +15,7 @@ import { CircleData } from './class-circle-data';
 import type { ElementEnvironment } from './class-element-environment';
 import type { ElementMeta } from './class-element-meta';
 import type { RippleParam } from './class-param';
+import type { P } from './class-performance';
 import type { RenderData } from './class-render-data';
 import type { DrawImage } from './types';
 import { dog } from './utils/dog';
@@ -78,8 +79,12 @@ export class BuildBackground {
     private readonly element: ElementEnvironment,
     private readonly elementMeta: ElementMeta,
     private readonly renderData: RenderData,
+    private readonly p: P,
   ) {
-    this.circleData = new CircleData(this.element, this.elementMeta);
+    if (dun) {
+      this.p.tag();
+    }
+    this.circleData = new CircleData(this.element, this.elementMeta, this.p);
     /**
      * ## 最后使用的渲染项
      * ~这里其实是第一次渲染的项，但由于该项是直接贴上去的，所以，现在要做一些修整。~
@@ -87,6 +92,9 @@ export class BuildBackground {
      */
     this.currentDrawImage = this.lastDrawImage =
       this.createTransparentTexture('first-run');
+    if (dun) {
+      this.p.tag('初始化构建背景纹理图');
+    }
   }
 
   /**
@@ -120,6 +128,7 @@ export class BuildBackground {
    */
   setTransparentTexture(executeImmediately: boolean = true) {
     if (dun) {
+      dog.type = false;
       dog('当前触发设置默认背景', executeImmediately);
     }
     const { renderData } = this;
@@ -158,6 +167,7 @@ export class BuildBackground {
     const { backgroundInfo, dpr } = elementMeta;
     const { pixelWidth, pixelHeight } = backgroundInfo;
     if (dun) {
+      dog.type = false;
       dog(
         '本次构建的宽度为：',
         pixelWidth,
@@ -400,6 +410,7 @@ export class BuildBackground {
    */
   setImage() {
     if (dun) {
+      this.p.tag();
       dog.type = false;
       dog('开始下载图片');
     }
@@ -421,6 +432,7 @@ export class BuildBackground {
       this.setLinearGradient();
       if (dun) {
         dog.type = true;
+        this.p.tag('设置图像');
       }
       return;
     }
@@ -490,6 +502,9 @@ export class BuildBackground {
     // 当图像源是数据 URI 时禁用 CORS。
     // TODO
     image.crossOrigin = options.crossOrigin;
+    if (dun) {
+      this.p.tag('下载图片');
+    }
   }
 
   /**

@@ -6,12 +6,13 @@
  * @copyright 2026 ©️ Mr.MudBean
  * @since 2026-12-02 08:49
  * @version 2.0.0
- * @lastModified 2026-12-07 12:42
+ * @lastModified 2026-12-12 22:32
  */
 
 import { getRandomInt } from '@vvi/utils';
 import type { ElementEnvironment } from './class-element-environment';
 import type { ElementMeta } from './class-element-meta';
+import type { P } from './class-performance';
 import type { OriginCircleData, PixelPoint } from './types';
 import { insideCircle } from './utils/circle-boundary';
 import { defaultGridSize } from './utils/data-default';
@@ -56,7 +57,11 @@ export class CircleData {
   constructor(
     private element: ElementEnvironment,
     private elementMeta: ElementMeta,
+    private p: P,
   ) {
+    if (dun) {
+      this.p.tag();
+    }
     this.logicDiameter = this.generateLogicDiameter();
     this.logicRadius = this.logicDiameter / 2;
     this.arrayLength = this.logicDiameter + 1;
@@ -67,6 +72,9 @@ export class CircleData {
     this.opacityStart = this.setOpacityStart();
     this.opacityEnd = this.setOpacityEnd();
     this.circleData = insideCircle(this.logicRadius);
+    if (dun) {
+      this.p.tag('初始化一个圆');
+    }
   }
 
   /**
@@ -166,6 +174,9 @@ export class CircleData {
    * ## 构建图像数据
    */
   buildImageData() {
+    if (dun) {
+      this.p.tag();
+    }
     const dpr = this.elementMeta.dpr;
     /** 向右步进 */
     const stepRight = (this.defaultBackgroundCount % this.logicDiameter) & 0;
@@ -209,6 +220,9 @@ export class CircleData {
           rowPixels,
         });
       }
+    }
+    if (dun) {
+      this.p.tag('构建图像数据');
     }
   }
 

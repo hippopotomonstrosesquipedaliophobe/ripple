@@ -3,13 +3,16 @@
  * @file types.ts
  * @since  周二  12/17/2024
  * @description BackgroundRipples 的类型声明文件
- * @lastModified 2026-12-10 14:05
+ * @lastModified 2026-12-13 14:44
  */
 
 /**
  * ## 图片源
  */
 export type ImageCrossOrigin = 'anonymous' | 'use-credentials' | 'no-cors';
+
+/** 背景模式 */
+export type BackgroundMode = 'image' | 'gradient' | 'color' | 'default';
 
 /**
  * # WebGL 程序

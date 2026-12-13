@@ -6,11 +6,17 @@
  * @copyright 2026 ©️ MrMudBean
  * @since 2026-01-22 02:40
  * @version 2.0.0-alpha.0
- * @lastModified 2026-12-12 13:54
+ * @lastModified 2026-12-13 21:52
  */
 
 import { isArray, isBoolean, isString, isUndefined } from '@vvi/is';
-import type { ImageCrossOrigin, RippleImgUrl, RipplesOptions } from './types';
+import type { P } from './class-performance';
+import type {
+  BackgroundMode,
+  ImageCrossOrigin,
+  RippleImgUrl,
+  RipplesOptions,
+} from './types';
 import { defaultData } from './utils/data-default';
 import { dog } from './utils/dog';
 
@@ -181,10 +187,14 @@ export class RippleParam {
     this._darkMode = isUndefined(value) ? undefined : Boolean(value);
   }
 
+  /** 当前的背景图模式 */
+  backgroundMode: BackgroundMode = 'image';
+
   // ++++++++++++++++++++++ 用户控制变量 《〈《〈《〈《 ++++++++++++++++++++++
 
   /**
    * 构建使用参数的数据
+   * @param p  - 性能机器
    * @param _options 初始化传入参数
    *
    * 参数在算法中的作用：
@@ -199,11 +209,17 @@ export class RippleParam {
    * - `crossOrigin` - 是否跨域，缺省为 `no-cors`
    * - `darkMode` - 当前时候为暗黑模式，缺省为 `undefined`
    */
-  constructor(_options?: RipplesOptions) {
+  constructor(
+    private p: P,
+    _options?: RipplesOptions,
+  ) {
     const options = {
       ...defaultData,
       ..._options,
     };
+    if (dun) {
+      this.p.tag();
+    }
     this.perturbation = options.perturbation;
     this.resolution = options.resolution;
     this.raindropsTimeInterval = options.raindropsTimeInterval;
@@ -218,6 +234,9 @@ export class RippleParam {
     this.loadingBackgroundColor = this.getLoadingBg(
       options.loadingBackgroundColor,
     );
+    if (dun) {
+      this.p.tag('初始化参数');
+    }
     // {
     //   // 这一行为什么没有在初始化的时候配置而是在这里？？？我也不太清楚
     //   if (this.playingState) {

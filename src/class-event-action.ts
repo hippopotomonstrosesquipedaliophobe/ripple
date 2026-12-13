@@ -6,13 +6,14 @@
  * @copyright 2026 ©️ MrMudBean
  * @since 2026-01-23 01:23
  * @version 2.0.0-alpha.0
- * @lastModified 2026-12-09 20:21
+ * @lastModified 2026-12-13 21:34
  */
 
 import type { BuildBackground } from './class-build-background';
 import type { ElementEnvironment } from './class-element-environment';
 import type { ElementMeta } from './class-element-meta';
 import type { RippleParam } from './class-param';
+import type { P } from './class-performance';
 import type { RenderAction } from './class-render-action';
 import type { RenderData } from './class-render-data';
 import type { RippleGl } from './class-webgl';
@@ -41,6 +42,7 @@ export class EventAction {
     private readonly buildBackground: BuildBackground,
     private rippleGl: RippleGl,
     private readonly renderAction: RenderAction,
+    private readonly p: P,
   ) {
     this.beginWork = this.beginWork.bind(this); // 防丢
     this.setupPointerEvents();
@@ -170,6 +172,7 @@ export class EventAction {
   /**
    * ## 触发滴落效果
    *
+   * 只写离屏 FBO
    * @param x 横坐标
    * @param y 纵坐标
    * @param radius
@@ -241,7 +244,6 @@ export class EventAction {
 
     this.drop(getValue(styleWidth), getValue(styleHeight), dropRadius, 0.03);
   }
-  time: number = performance.now();
   /**
    * ## 开启绘制
    */
@@ -253,8 +255,11 @@ export class EventAction {
     const { playingState, lastRunningState } = options;
 
     if (dun) {
+      this.p.reset();
       dog('测试执行', playingState, lastRunningState);
     }
+
+    // TODO : 这里需要判定是否是仅需要执行一次而不是每次都执行
     ///  计算当前的纹理边界及背景图
     renderAction.computeTextureBoundaries();
 
@@ -269,7 +274,7 @@ export class EventAction {
         // TODO： 再这里更新此状态不知道会不会影响第一次渲染
         this.elementMeta.showCanvas(); // 如果当前元素被隐藏则显示元素
       }
-      this.rendering();
+      this.rendering(); /// 执行渲染
     } else if (lastRunningState) {
       this.coasting(); // 当前状态为未执行但是上一次是在执行（清理状态）
     } else {
@@ -278,7 +283,9 @@ export class EventAction {
 
     // 如果当前已经被销毁，则直接返回
     if (this.rippleGl.disposed) return;
-
+    if (dun) {
+      this.p.end();
+    }
     renderData.animationFrameId = requestAnimationFrame(() => this.beginWork());
   }
 
@@ -287,6 +294,9 @@ export class EventAction {
     const { renderData, renderAction, options } = this;
     const { isTransitioning } = renderData;
     const { idleFluctuations } = options;
+    if (dun) {
+      this.p.tag();
+    }
     // 是否设置了闲时动画
     if (idleFluctuations) {
       this.raindropsFall();
@@ -301,6 +311,9 @@ export class EventAction {
     }
     renderAction.update(); // 数据更新
     renderAction.draw(); // 渲染
+    if (dun) {
+      this.p.tag('渲染');
+    }
   }
 
   /**

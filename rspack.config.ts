@@ -6,12 +6,14 @@
  * @copyright 2026 ©️ Mr.MudBean
  * @since 2026-07-09 15:55
  * @version 1.0.0
- * @lastModified 2026-07-16 01:20
+ * @lastModified 2026-12-12 22:21
  */
 
 import { defineConfig } from '@rspack/cli';
 import HtmlRspackPlugin from 'html-rspack-plugin';
 import { rspack } from '@rspack/core';
+
+const dev = process.env.T !== 'true';
 
 export default defineConfig({
   entry: {
@@ -40,7 +42,7 @@ export default defineConfig({
   plugins: [
     new rspack.DefinePlugin({
       'windows.dun': JSON.stringify(true), // 禁止打印开发消息
-      dun: JSON.stringify(true), // 禁止打印开发消息
+      dun: JSON.stringify(dev), // 禁止打印开发消息
     }),
     new HtmlRspackPlugin({
       title: '测试',

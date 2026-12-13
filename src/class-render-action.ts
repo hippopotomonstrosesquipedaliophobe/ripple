@@ -6,7 +6,7 @@
  * @copyright 2026 ©️ MrMudBean
  * @since 2026-01-22 12:07
  * @version 2.0.0-alpha.0
- * @lastModified 2026-12-09 20:20
+ * @lastModified 2026-12-13 12:23
  */
 
 import {
@@ -497,6 +497,7 @@ export class RenderAction {
       bufferReadIndex,
     } = rippleGl;
     const { gl } = element;
+
     /** 这里是给 Framebuffer 挂载的纹理在初始化时设定的。因此更新波纹状态时，视口也是 resolution x resolution ,才能让片元着色器恰好写满这张波纹纹理。这里的 resolution 实际上是表示波纹模拟纹理的边上，也影响传播速度  */
     gl.viewport(0, 0, resolution, resolution);
     /**  将给定的 WebGLFramebuffer 绑定到目标

@@ -6,7 +6,7 @@
  * @copyright 2026 ©️ MrMudBean
  * @since 2026-01-22 03:03
  * @version 2.0.0-alpha.0
- * @lastModified 2026-12-12 14:01
+ * @lastModified 2026-12-12 21:36
  */
 
 import { loggerMiddleware, StateManager } from '@vvi/state';
@@ -16,6 +16,7 @@ import { ElementEnvironment } from './class-element-environment';
 import { ElementMeta } from './class-element-meta';
 import { EventAction } from './class-event-action';
 import { RippleParam } from './class-param';
+import { P } from './class-performance';
 import { RenderAction } from './class-render-action';
 import { RenderData } from './class-render-data';
 import { RippleGl } from './class-webgl';
@@ -46,6 +47,8 @@ import { dog } from './utils/dog';
  * ```
  */
 export class Ripples {
+  /** 性能管理 */
+  private p: P;
   /** 状态管理 */
   private state: StateManager<RippleState>;
   /** 节点环境 */
@@ -106,6 +109,7 @@ export class Ripples {
    * ```
    */
   constructor(canvas: HTMLCanvasElement, options?: RipplesOptions) {
+    this.p = new P();
     this.element = this.initialElementEnvironment(canvas); // 初始化元素环境
     this.options = this.initialRippleParam(options); // 参数初始化
     this.state = this.initialState(); // 状态管理初始化
@@ -141,7 +145,7 @@ export class Ripples {
       configurable: false,
     });
 
-    return new RippleParam(options);
+    return new RippleParam(this.p, options);
   }
   /**
    * ## 初始化元素环境
@@ -150,13 +154,16 @@ export class Ripples {
     canvas: HTMLCanvasElement,
   ): ElementEnvironment {
     this.initialized = true;
-    return new ElementEnvironment(canvas);
+    return new ElementEnvironment(canvas, this.p);
   }
 
   /**
    * ## 初始化数据
    */
   private initialState() {
+    if (dun) {
+      this.p.tag();
+    }
     // 实际上，被监听的那些属性并没有被注入到初始化对象上，可能是 babel 使用转义时显式的将属性的描述符 enumerable 设定成了 false（默认值就是 false）
     const initData = {
       ...this.options,
@@ -164,7 +171,7 @@ export class Ripples {
       styleChange: 0,
     } as unknown as RippleState;
 
-    return new StateManager(this.reducer, initData, {
+    const store = new StateManager(this.reducer, initData, {
       middleware: dun ? [loggerMiddleware] : [],
       afterDispatch(action, state) {
         if (dun) {
@@ -174,19 +181,23 @@ export class Ripples {
         }
       },
     });
+    if (dun) {
+      this.p.tag('初始化数仓');
+    }
+    return store;
   }
 
   /**
    * ## 初始化原属元数据
    */
   private initialElementMeta() {
-    return new ElementMeta(this.options, this.element, this.state);
+    return new ElementMeta(this.options, this.element, this.state, this.p);
   }
   /**
    * ## 初始化渲染数据
    */
   private initialRenderData() {
-    return new RenderData(this.options, this.elementMeta);
+    return new RenderData(this.options, this.elementMeta, this.p);
   }
 
   /**
@@ -198,6 +209,7 @@ export class Ripples {
       this.element,
       this.elementMeta,
       this.renderData,
+      this.p,
     );
   }
 
@@ -210,6 +222,7 @@ export class Ripples {
       this.options,
       this.elementMeta,
       this.buildBackground,
+      this.p,
     );
   }
 
@@ -241,6 +254,7 @@ export class Ripples {
       this.buildBackground,
       this.gl,
       this.renderAction,
+      this.p,
     );
   }
 
@@ -277,36 +291,6 @@ export class Ripples {
    */
   fade() {
     this.renderAction.fade();
-  }
-
-  /**  销毁  */
-  destroy() {
-    const { renderData } = this;
-    if (dun) {
-      dog('执行销毁');
-    }
-    this.renderAction.destroy();
-
-    this.buildBackground.destroy();
-    this.eventAction.destroy();
-    {
-      /// 销毁当前对  WebGLRenderingContext 的引用
-      if (this.gl) {
-        this.gl.destroy();
-        this.gl = null as unknown as never;
-      }
-    }
-    if (dun) {
-      dog('销毁 render 证据');
-    }
-    renderData.destroy();
-    /// 销毁执行上下文本身
-    Object.keys(renderData).forEach(
-      e => (renderData[e as never] = null as never),
-    );
-    this.renderData = null as never;
-    this.state.destroy();
-    this.elementMeta.destroy();
   }
 
   /** 暂停动画涟漪状态   */
@@ -474,4 +458,34 @@ export class Ripples {
         return { ...state, [action.type]: action.payload };
     }
   };
+
+  /**  销毁  */
+  destroy() {
+    const { renderData } = this;
+    if (dun) {
+      dog('执行销毁');
+    }
+    this.renderAction.destroy();
+
+    this.buildBackground.destroy();
+    this.eventAction.destroy();
+    {
+      /// 销毁当前对  WebGLRenderingContext 的引用
+      if (this.gl) {
+        this.gl.destroy();
+        this.gl = null as unknown as never;
+      }
+    }
+    if (dun) {
+      dog('销毁 render 证据');
+    }
+    renderData.destroy();
+    /// 销毁执行上下文本身
+    Object.keys(renderData).forEach(
+      e => (renderData[e as never] = null as never),
+    );
+    this.renderData = null as never;
+    this.state.destroy();
+    this.elementMeta.destroy();
+  }
 }

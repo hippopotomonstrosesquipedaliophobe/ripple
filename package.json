@@ -11,6 +11,7 @@
     "prepublishOnly": "pjj",
     "push:version": "gvv",
     "dev": "rspack dev",
+    "test": "T=true rspack dev",
     "preview": "rspack preview",
     "clean:package": "node scripts/clean-package-json.js",
     "b": "rollup --config rollup.config.js  && tsc -p tsconfig.types.json",
