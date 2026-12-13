@@ -20,6 +20,11 @@ import type { RenderData } from './class-render-data';
 import type { DrawImage } from './types';
 import { dog } from './utils/dog';
 import {
+  createCirclePatternCanvas,
+  createLinearGradientCanvas,
+  createSolidColorCanvas,
+} from './utils/offscreen-canvas';
+import {
   createImageBySrc,
   extractUrl,
   isNoneBackGroundColor,
@@ -163,7 +168,7 @@ export class BuildBackground {
    * **由于历史原因**： 该方法名携带了 `BySize` ，但是移除了尺寸参数
    */
   private createCanvasElementBySize() {
-    const { elementMeta } = this;
+    const { elementMeta, circleData } = this;
     const { backgroundInfo, dpr } = elementMeta;
     const { pixelWidth, pixelHeight } = backgroundInfo;
     if (dun) {
@@ -177,53 +182,12 @@ export class BuildBackground {
         dpr,
       );
     }
-
-    /**  构建空的 canvas  */
-    const canvas = document.createElement('canvas');
-    /**  构建空的 canvas  */
-    const canvasR = document.createElement('canvas');
-    /**  执行上下文  */
-    const ctx = canvas.getContext('2d');
-    const ctxR = canvasR.getContext('2d');
-    if (isNull(ctx) || isNull(ctxR)) {
-      return canvas;
-    }
-    const diameter = this.circleData.diameter;
-    canvas.width = diameter;
-    canvas.height = diameter;
-    // ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.clearRect(0, 0, diameter, diameter);
-    ctx.globalAlpha = 1;
-    ctx.putImageData(this.circleData.image, 0, 0); // 实际绘制的图
-    canvasR.width = pixelWidth;
-    canvasR.height = pixelHeight;
-    // ctxR.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctxR.clearRect(0, 0, pixelWidth, pixelHeight); // 清除画布
-
-    // TODO： 初始化背景色，这里考虑是否不设定
-    // 在暗黑模式下，上一版本默认会初始化为一个大白透明背景，然后转黑，影响用户使用体验
-    // ctxR.fillStyle = canvasContext.isDark ? '#44444' : '#999999';
-    /**
-     * 这个背景色是为了防止 canvas 设定镂空时漏色用的
-     * 该色直接影响到渲染实际效果
-     * 这里在设置为 '#fff' 并不受
-     */
-    ctxR.fillStyle = '#ffffff';
-    ctxR.fillRect(0, 0, pixelWidth, pixelHeight);
-    const pattern = ctxR.createPattern(canvas, 'repeat'); // 使用 createPattern 方法创建一个重复的图案
-    if (pattern) {
-      ctxR.fillStyle = pattern;
-      ctxR.fillRect(0, 0, pixelWidth, pixelHeight);
-    }
-    // 在性能上，使用 for 构建比 ctx.createPattern 性能低一半以上
-    // for (let i = 0; i < pixelWidth; i += diameter) {
-    //   for (let j = 0; j < pixelHeight; j += diameter) {
-    //     ctxR.drawImage(canvas, i, j);
-    //   }
-    // }
-    // ctxR.drawImage(canvas, 0, 0);
-    ctxR.globalCompositeOperation = 'source-over';
-    return canvasR;
+    return createCirclePatternCanvas({
+      image: circleData.image,
+      diameter: circleData.diameter,
+      pixelWidth,
+      pixelHeight,
+    });
   }
 
   /**
@@ -271,30 +235,14 @@ export class BuildBackground {
       return this.setBackgroundColor();
     }
     /**  构建画布  */
-    const canvas = document.createElement('canvas');
-    /**  构建执行上下文  */
-    const ctx = canvas.getContext('2d');
-
-    if (isNull(ctx)) {
+    const { backgroundInfo } = elementMeta;
+    const canvas = createLinearGradientCanvas({ ...backgroundInfo, colorList });
+    if (isNull(canvas)) {
       if (dun) {
         dog('未获取执行上下文');
       }
       return this.setBackgroundColor();
     }
-    const { backgroundInfo, dpr } = elementMeta;
-    const { pixelWidth, pixelHeight, styleWidth, styleHeight } = backgroundInfo;
-    canvas.width = pixelWidth;
-    canvas.height = pixelHeight;
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(0, 0, styleWidth, styleHeight);
-    /**  渐变画笔  */
-    const gradient = ctx.createLinearGradient(0, 0, 0, styleHeight);
-    colorList.forEach((e, i) => {
-      gradient.addColorStop(i / (colorList.length - 1), e);
-    });
-    ctx.fillStyle = gradient;
-    ctx.fillRect(0, 0, styleWidth, styleHeight);
     if (renderData.isTransitioning && !isEmptyArray(this.toBeList)) {
       /// 当前处于渐变过程，仅保留第一个
       this.toBeList.length = 1;
@@ -371,29 +319,12 @@ export class BuildBackground {
    * @param drawColor
    */
   private createCanvasByColor(drawColor: string): null | HTMLCanvasElement {
-    const { elementMeta } = this;
-    /**  画布  */
-    const canvas = document.createElement('canvas');
-    /**  执行上下文  */
-    const ctx = canvas.getContext('2d');
-    if (isNull(ctx)) {
-      if (dun) {
-        dog('当前未获取到画布的执行上下文');
-        dog.type = true;
-      }
-      return null;
+    const { backgroundInfo } = this.elementMeta;
+    const canvas = createSolidColorCanvas({ ...backgroundInfo, color: drawColor });
+    if (isNull(canvas) && dun) {
+      dog('当前未获取到画布的执行上下文');
+      dog.type = true;
     }
-    const { backgroundInfo, dpr } = elementMeta;
-    const { pixelWidth, pixelHeight, styleWidth, styleHeight } = backgroundInfo;
-    canvas.width = pixelWidth;
-    canvas.height = pixelHeight;
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    // 清理画布
-    ctx.clearRect(0, 0, styleWidth, styleHeight);
-    ctx.beginPath();
-    ctx.fillStyle = drawColor;
-    ctx.fillRect(0, 0, styleWidth, styleHeight);
-    ctx.fill();
     return canvas;
   }
 
