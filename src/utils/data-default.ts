@@ -11,7 +11,11 @@
  * @lastModified 2026-12-10 14:05
  */
 
-import type { BackgroundInfo, RipplesDefaultData } from '../types';
+import type {
+  BackgroundInfo,
+  RipplesDefaultData,
+  TextureBoundarySource,
+} from '../types';
 
 /**  TODO ： 对象改函数式编程在下一个阶段进行处理 */
 
@@ -57,6 +61,19 @@ export const defaultBackgroundInfo: BackgroundInfo = {
   pixelWidth: 0,
   pixelHeight: 0,
   dpr: 0,
+};
+
+/** 纹理边界数据快照的初始值，首次由 ElementMeta 集中读取后覆盖 */
+export const defaultTextureBoundarySource: TextureBoundarySource = {
+  backgroundSize: '',
+  backgroundAttachment: '',
+  backgroundPosition: '',
+  containerLeft: 0,
+  containerTop: 0,
+  containerWidth: 0,
+  containerHeight: 0,
+  parentOffsetLeft: 0,
+  parentOffsetTop: 0,
 };
 
 /** 最低像素比值 */

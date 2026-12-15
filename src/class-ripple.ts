@@ -6,16 +6,16 @@
  * @copyright 2026 ©️ MrMudBean
  * @since 2026-01-22 03:03
  * @version 2.0.0-alpha.0
- * @lastModified 2026-12-12 21:36
+ * @lastModified 2026-12-15 10:59
  */
 
 import { loggerMiddleware, StateManager } from '@vvi/state';
 import type { Reducer } from '@vvi/state';
 import { BuildBackground } from './class-build-background';
+import { DataWithParameters } from './class-data-with-param';
 import { ElementEnvironment } from './class-element-environment';
 import { ElementMeta } from './class-element-meta';
 import { EventAction } from './class-event-action';
-import { RippleParam } from './class-param';
 import { P } from './class-performance';
 import { RenderAction } from './class-render-action';
 import { RenderData } from './class-render-data';
@@ -54,7 +54,7 @@ export class Ripples {
   /** 节点环境 */
   private element: ElementEnvironment;
   /**  使用参数  */
-  private options: RippleParam;
+  private options: DataWithParameters;
   /** canvas 元素及其他数据信息 */
   private elementMeta: ElementMeta;
   /**  渲染数据  */
@@ -145,7 +145,7 @@ export class Ripples {
       configurable: false,
     });
 
-    return new RippleParam(this.p, options);
+    return new DataWithParameters(this.p, options);
   }
   /**
    * ## 初始化元素环境
@@ -353,7 +353,7 @@ export class Ripples {
    * 获取某一个参数的当前值
    * @param property 要获取的键
    */
-  get<T extends keyof RipplesOptions>(property: T): RippleParam[T] {
+  get<T extends keyof RipplesOptions>(property: T): DataWithParameters[T] {
     return this.options[property];
   }
 

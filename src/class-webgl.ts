@@ -6,14 +6,14 @@
  * @copyright 2026 ©️ MrMudBean
  * @since 2026-01-22 02:44
  * @version 2.0.0-alpha.0
- * @lastModified 2026-12-13 21:42
+ * @lastModified 2026-12-15 10:59
  */
 
 import { isNull, isZero } from '@vvi/is';
 import type { BuildBackground } from './class-build-background';
+import type { DataWithParameters } from './class-data-with-param';
 import type { ElementEnvironment } from './class-element-environment';
 import type { ElementMeta } from './class-element-meta';
-import type { RippleParam } from './class-param';
 import type { P } from './class-performance';
 import type { Program, Textures } from './types';
 import { dog } from './utils/dog';
@@ -86,7 +86,7 @@ export class RippleGl {
    */
   constructor(
     private readonly element: ElementEnvironment,
-    private readonly options: RippleParam,
+    private readonly options: DataWithParameters,
     private readonly elementMeta: ElementMeta,
     private readonly buildBackground: BuildBackground,
     private readonly p: P,

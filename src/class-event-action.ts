@@ -6,17 +6,18 @@
  * @copyright 2026 ©️ MrMudBean
  * @since 2026-01-23 01:23
  * @version 2.0.0-alpha.0
- * @lastModified 2026-12-13 21:34
+ * @lastModified 2026-12-15 13:03
  */
 
 import type { BuildBackground } from './class-build-background';
+import type { DataWithParameters } from './class-data-with-param';
 import type { ElementEnvironment } from './class-element-environment';
 import type { ElementMeta } from './class-element-meta';
-import type { RippleParam } from './class-param';
 import type { P } from './class-performance';
 import type { RenderAction } from './class-render-action';
 import type { RenderData } from './class-render-data';
 import type { RippleGl } from './class-webgl';
+import { computeTextureBoundaries } from './compute-texture-boundaries';
 import { dog } from './utils/dog';
 import { getValue } from './utils/get-value';
 
@@ -36,7 +37,7 @@ export class EventAction {
    */
   constructor(
     private readonly element: ElementEnvironment,
-    private readonly options: RippleParam,
+    private readonly options: DataWithParameters,
     private readonly elementMeta: ElementMeta,
     private readonly renderData: RenderData,
     private readonly buildBackground: BuildBackground,
@@ -251,7 +252,7 @@ export class EventAction {
     if (dun) {
       dog.type = !1;
     }
-    const { renderData, options, renderAction } = this;
+    const { renderData, options, elementMeta } = this;
     const { playingState, lastRunningState } = options;
 
     if (dun) {
@@ -259,9 +260,13 @@ export class EventAction {
       dog('测试执行', playingState, lastRunningState);
     }
 
-    // TODO : 这里需要判定是否是仅需要执行一次而不是每次都执行
-    ///  计算当前的纹理边界及背景图
-    renderAction.computeTextureBoundaries();
+    if (elementMeta.isDirty) {
+      // 快照已由各低频回调刷新完毕，帧首只读内存、不再访问 DOM
+      // ~TODO : 这里需要判定是否是仅需要执行一次而不是每次都执行~
+      // 这里必须每次都要执行，但是执行需要判定是否有值变化
+      ///  计算当前的纹理边界及背景图
+      computeTextureBoundaries(this.element, this.elementMeta, this.rippleGl);
+    }
 
     // 当前状态为执行
     if (playingState) {
@@ -286,6 +291,7 @@ export class EventAction {
     if (dun) {
       this.p.end();
     }
+    elementMeta.isDirty = false;
     renderData.animationFrameId = requestAnimationFrame(() => this.beginWork());
   }
 

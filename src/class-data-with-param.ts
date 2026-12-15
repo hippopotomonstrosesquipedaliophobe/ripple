@@ -1,18 +1,18 @@
 /**
  * @module @vvi/class-param
- * @file class-param.ts
+ * @file class-data-with-param.ts
  * @description 参数类。该类的优先级最高，与环境值无关
  * @author MrMudBean <Mr.MudBean@outlook.com>
  * @copyright 2026 ©️ MrMudBean
  * @since 2026-01-22 02:40
  * @version 2.0.0-alpha.0
- * @lastModified 2026-12-13 21:52
+ * @lastModified 2026-12-15 10:57
  */
 
 import { isArray, isBoolean, isString, isUndefined } from '@vvi/is';
 import type { P } from './class-performance';
 import type {
-  BackgroundMode,
+  DrawImageKind,
   ImageCrossOrigin,
   RippleImgUrl,
   RipplesOptions,
@@ -21,11 +21,11 @@ import { defaultData } from './utils/data-default';
 import { dog } from './utils/dog';
 
 /**
- * ## 传入参数
+ * ## 传入参数或其他使用数据
  *
  * 作为最低级的数据类，在其他类中提供当前可供用户操控的变量
  */
-export class RippleParam {
+export class DataWithParameters {
   // ++++++++++++++++++++++ 》〉》〉》〉》 配置数据 ++++++++++++++++++++++
 
   /** 第一次加载 */
@@ -188,7 +188,7 @@ export class RippleParam {
   }
 
   /** 当前的背景图模式 */
-  backgroundMode: BackgroundMode = 'image';
+  imageKind: DrawImageKind | 'unset' = 'unset';
 
   // ++++++++++++++++++++++ 用户控制变量 《〈《〈《〈《 ++++++++++++++++++++++
 

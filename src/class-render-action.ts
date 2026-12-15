@@ -6,7 +6,7 @@
  * @copyright 2026 ©️ MrMudBean
  * @since 2026-01-22 12:07
  * @version 2.0.0-alpha.0
- * @lastModified 2026-12-13 12:23
+ * @lastModified 2026-12-15 10:58
  */
 
 import {
@@ -17,19 +17,14 @@ import {
   isZero,
 } from '@vvi/is';
 import type { BuildBackground } from './class-build-background';
+import type { DataWithParameters } from './class-data-with-param';
 import type { ElementEnvironment } from './class-element-environment';
 import type { ElementMeta } from './class-element-meta';
-import type { RippleParam } from './class-param';
 import type { RenderData } from './class-render-data';
 import type { RippleGl } from './class-webgl';
 import type { DrawImage } from './types';
 import { dog } from './utils/dog';
-import {
-  isNoneBackGroundColor,
-  isNoneBackgroundImage,
-  isPercentage,
-  translateBackgroundPosition,
-} from './utils/tools';
+import { isNoneBackGroundColor, isNoneBackgroundImage } from './utils/tools';
 
 /**
  * ## 渲染执行类
@@ -46,7 +41,7 @@ export class RenderAction {
    */
   constructor(
     private readonly element: ElementEnvironment,
-    private readonly options: RippleParam,
+    private readonly options: DataWithParameters,
     private readonly elementMeta: ElementMeta,
     private readonly renderData: RenderData,
     private readonly buildBackground: BuildBackground,
@@ -271,175 +266,11 @@ export class RenderAction {
     this.runSide();
   }
 
-  /**  计算纹理边界及背景图  */
-  computeTextureBoundaries() {
-    if (dun) {
-      dog.type = false;
-    }
-    const { rippleGl, element, elementMeta } = this;
-
-    const { parentNode } = element;
-    /**  获取的父级元素的样式  */
-    const style = globalThis?.getComputedStyle(parentNode);
-    /** 父元素样式 background-size 的值 */
-    const {
-      backgroundSize,
-      backgroundAttachment,
-      backgroundPosition: parentBackgroundPosition,
-    } = style;
-    /** 父元素样式 background-position 的值  */
-    const backgroundPosition = translateBackgroundPosition(
-      parentBackgroundPosition,
-    );
-    // 这里的 'container' 是背景适应的元素（Chrome 窗口或某些元素，具体取决于附件）
-    const container = { left: 0, top: 0, width: 0, height: 0 };
-
-    if (backgroundAttachment === 'fixed') {
-      container.height = window.innerHeight;
-      container.left = window.screenX;
-      container.top = window.screenY;
-      container.width = window.innerWidth;
-    } else {
-      // const parentRect = parentNode.getBoundingClientRect();
-      container.left = 0;
-      container.top = 0;
-      container.width = parentNode.scrollWidth;
-      container.height = parentNode.scrollHeight;
-    }
-
-    // TODO: background-clip
-    /**  背景图的宽度  */
-    let backgroundWidth: string | number;
-    /**  背景图的高度  */
-    let backgroundHeight: string | number;
-
-    const { pixelWidth, pixelHeight, styleWidth, styleHeight } =
-      elementMeta.backgroundInfo;
-    /**  背景图的尺寸  */
-    if (backgroundSize === 'cover') {
-      const scale = Math.max(
-        container.width / styleWidth,
-        container.height / styleHeight,
-      );
-      backgroundWidth = styleWidth * scale;
-      backgroundHeight = styleHeight * scale;
-    } else if (backgroundSize === 'contain') {
-      const scale = Math.min(
-        container.width / styleWidth,
-        container.height / styleHeight,
-      );
-      backgroundWidth = styleWidth * scale;
-      backgroundHeight = styleHeight * scale;
-    } else {
-      const _backgroundSize = backgroundSize.split(' ');
-      backgroundWidth = _backgroundSize[0] || '';
-      backgroundHeight = _backgroundSize[1] || backgroundWidth;
-
-      if (isPercentage(backgroundWidth)) {
-        backgroundWidth = (container.width * parseFloat(backgroundWidth)) / 100;
-      } else if (backgroundWidth !== 'auto') {
-        backgroundWidth = parseFloat(backgroundWidth);
-      }
-
-      if (isPercentage(backgroundHeight)) {
-        backgroundHeight =
-          (container.height * parseFloat(backgroundHeight)) / 100;
-      } else if (backgroundHeight !== 'auto') {
-        backgroundHeight = parseFloat(backgroundHeight);
-      }
-
-      if (backgroundWidth === 'auto' && backgroundHeight === 'auto') {
-        backgroundWidth = styleWidth;
-        backgroundHeight = styleHeight;
-      } else {
-        if (backgroundWidth === 'auto') {
-          backgroundWidth =
-            styleWidth * (Number(backgroundHeight) / styleHeight);
-        }
-
-        if (backgroundHeight === 'auto') {
-          backgroundHeight =
-            styleHeight * (Number(backgroundWidth) / styleWidth);
-        }
-      }
-    }
-
-    // 计算 backgroundX 及 backgroundY 在的值
-    /**  计算背景的渲染横轴位置  */
-    let backgroundX = (backgroundPosition && backgroundPosition[0]) || '0%';
-    /**  计算背景的渲染纵轴位置  */
-    let backgroundY = (backgroundPosition && backgroundPosition[1]) || '0%';
-
-    if (isPercentage(backgroundX)) {
-      backgroundX = (
-        container.left +
-        ((container.width - Number(backgroundWidth)) *
-          parseFloat(backgroundX)) /
-          100
-      ).toString();
-    } else {
-      backgroundX = (container.left + parseFloat(backgroundX)).toString();
-    }
-
-    if (isPercentage(backgroundY)) {
-      backgroundY = (
-        container.top +
-        ((container.height - Number(backgroundHeight)) *
-          parseFloat(backgroundY)) /
-          100
-      ).toString();
-    } else {
-      backgroundY = (container.top + parseFloat(backgroundY)).toString();
-    }
-
-    if (dun) {
-      dog(
-        '计算得到的背景的尺寸的值',
-        backgroundWidth,
-        backgroundHeight,
-        backgroundX,
-        backgroundY,
-      );
-    }
-
-    /**  计算在 WebGL 着色器中使用的纹理坐标 （UV 坐标）的起点（左上角位置）   */
-    rippleGl.renderProgram.uniforms.topLeft = new Float32Array([
-      -Number(backgroundX) / backgroundWidth,
-      -Number(backgroundY) / backgroundHeight,
-    ]);
-    // renderData.renderProgram.uniforms.topLeft = new Float32Array([
-    //   (parentNode.offsetLeft - Number(backgroundX)) / backgroundWidth,
-    //   (parentNode.offsetTop - Number(backgroundY)) / backgroundHeight,
-    // ]);
-    if (dun) {
-      dog('父级元素的偏移', parentNode.offsetLeft, parentNode.offsetTop);
-    }
-    /**    */
-    rippleGl.renderProgram.uniforms.bottomRight = new Float32Array([
-      rippleGl.renderProgram.uniforms.topLeft[0] + styleWidth / backgroundWidth,
-      rippleGl.renderProgram.uniforms.topLeft[1] +
-        styleHeight / backgroundHeight,
-    ]);
-    /**  canvas 中较大的边  */
-    const maxSide: number = Math.max(pixelWidth, pixelHeight);
-
-    /**
-     * 因为波纹纹理永远是 resolution x resolution 的正方形，而 canvas 通常不是正方形
-     */
-    rippleGl.renderProgram.uniforms.containerRatio = new Float32Array([
-      pixelWidth / maxSide,
-      pixelHeight / maxSide,
-    ]);
-    if (dun) {
-      dog.type = true;
-    }
-  }
-
   /**
    * ## 绘制
    *
    * - 绑定默认 Framebuffer ，也就是屏幕 canvas
-   * - viewport 设为 pixelWidth x pixelHeight
+   * - viewport 设为 canvas.width x canvas.height（drawingBuffer 的实际尺寸）
    * - 绑定背景纹理到纹理单元 0
    * - 绑定波纹纹理到纹理单元
    * - 传入扰动系数、背景 UV 窗口、画布比例
@@ -447,16 +278,20 @@ export class RenderAction {
    */
   draw() {
     /**  渲染数据  */
-    const { options, rippleGl, elementMeta } = this;
+    const { options, rippleGl, element } = this;
     const { gl } = rippleGl;
-    const { backgroundInfo } = elementMeta;
-    const { pixelWidth, pixelHeight } = backgroundInfo;
+    const { canvas } = element;
     /** 扰动系数 */
     const { textures, backgroundTexture } = rippleGl;
     const { perturbation } = options;
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-    // 全图视口的设定，在上一行的  bindFramebuffer 中使用了 null ，则默认帧缓冲，即最终显示的 canvas。 Canvas 的实际绘制缓冲尺寸就是 pixelWidth x pixelHeight
-    gl.viewport(0, 0, pixelWidth, pixelHeight);
+    /**
+     * 全图视口设为 drawingBuffer 的实际尺寸。
+     * canvas.width/height 只在防抖结束时才从 pixelWidth/Height 同步，
+     * 拖动窗口期间它保持稳定，因此 viewport 不会越界，
+     * 画面只是被 CSS 拉伸（略糊），而不会出现被裁切的错乱。
+     */
+    gl.viewport(0, 0, canvas.width, canvas.height);
     gl.enable(gl.BLEND);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); // 全量清理
     gl.useProgram(rippleGl.renderProgram.id);

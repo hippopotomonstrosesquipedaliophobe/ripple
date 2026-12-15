@@ -6,7 +6,7 @@
  * @copyright 2026 ©️ Mr.MudBean
  * @since 2026-07-09 16:53
  * @version 1.0.0
- * @lastModified 2026-12-12 22:25
+ * @lastModified 2026-12-14 20:57
  */
 
 import { Ripples } from '../class-ripple';
@@ -20,7 +20,14 @@ function main() {
   div.style = `
     width: 100vw;
     height: 100vh;
+    overflow: auto;
   `;
+  const child = document.createElement('div');
+  child.style = `
+     width: 100%;
+     height: 200%;
+  `;
+  div.appendChild(child);
   div.appendChild(canvas);
   document.body.appendChild(div);
   const ripple = new Ripples(canvas);

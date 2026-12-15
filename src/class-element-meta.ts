@@ -6,18 +6,26 @@
  * @copyright 2026 ©️ MrMudBean
  * @since 2026-01-21 21:32
  * @version 2.0.0-alpha.0
- * @lastModified 2026-12-12 21:01
+ * @lastModified 2026-12-15 14:53
  */
 
 import { setStyle } from '@vvi/browser';
 import { isEmptyArray } from '@vvi/is';
 import type { StateManager } from '@vvi/state';
 import { debounce, enArr } from '@vvi/utils';
+import type { DataWithParameters } from './class-data-with-param';
 import type { ElementEnvironment } from './class-element-environment';
-import type { RippleParam } from './class-param';
 import type { P } from './class-performance';
-import type { BackgroundInfo, OriginStyle, RippleState } from './types';
-import { defaultBackgroundInfo } from './utils/data-default';
+import type {
+  BackgroundInfo,
+  OriginStyle,
+  RippleState,
+  TextureBoundarySource,
+} from './types';
+import {
+  defaultBackgroundInfo,
+  defaultTextureBoundarySource,
+} from './utils/data-default';
 import { dog } from './utils/dog';
 import { isNoneBackGroundColor, isNoneBackgroundImage } from './utils/tools';
 
@@ -29,6 +37,14 @@ export class ElementMeta {
    *  ## 背景页面的数据
    */
   backgroundInfo: BackgroundInfo = defaultBackgroundInfo;
+
+  /**
+   * ## 纹理边界数据快照
+   *
+   * 集中父级样式的读取到这里，由低频回调刷新。
+   * computeTextureBoundaries 每帧只读它，不再访问 DOM。
+   */
+  textureBoundarySource: TextureBoundarySource = defaultTextureBoundarySource;
 
   /**
    * ## 上一次的背景页面信息
@@ -82,13 +98,22 @@ export class ElementMeta {
   dpr: number;
 
   /**
+   * ## 当前是否是脏状态
+   *
+   * 初始值为 `true`，保证第一次执行的时候能够正确的计算边界。
+   *
+   * 脏状态将重新获取元素的属性并重新计算边界
+   */
+  isDirty: boolean = true;
+
+  /**
    *
    * @param options 用户设定数据
    * @param element canvas 元素 dom 节点
    * @param state
    */
   constructor(
-    private readonly options: RippleParam,
+    private readonly options: DataWithParameters,
     private readonly element: ElementEnvironment,
     private readonly state: StateManager<RippleState>,
     private readonly p: P,
@@ -103,8 +128,11 @@ export class ElementMeta {
     this.mediaQueryChange = this.mediaQueryChange.bind(this); // 防走丢
     this.observerMediaQueryChange(); // 监听媒体查询（主题的更替）
     // 想不明白为什么初始化之前还要放到 class-event-action 中
-    this.originStyle = this.lastUseStyle = this.getBackgroundStyles();
-    this.initializeResizeObserve(); // 初始化监听父级元素的属性变换（尺寸、样式）
+    this.originStyle = this.lastUseStyle = this.getUsedAllStyles();
+    this.elementScrollObserveCallback =
+      this.elementScrollObserveCallback.bind(this); // 更改回调方法的 this，显式指定并防止被篡改
+    this.windowResizeCallback = this.windowResizeCallback.bind(this);
+    this.initializeObserve(); // 初始化监听父级元素的属性变换（尺寸、样式）
     if (dun) {
       this.p.tag('初始化元素元数据');
     }
@@ -148,13 +176,64 @@ export class ElementMeta {
   /**
    * ## 初始化尺寸变化监听
    */
-  private initializeResizeObserve() {
+  private initializeObserve() {
+    // 建立快照初值：复用构造时已读的 originStyle，且在 showCanvas 写 DOM 之前读取
+    this.refreshTextureBoundarySource(this.originStyle);
     this.showCanvas(); /// 这里注释了隐藏
+    this.elementPropertyObserve(); // 监听元素属性变化
+    this.elementSizeObserve(); // 监听元素尺寸变化
+    this.element?.parentNode?.addEventListener(
+      'scroll',
+      this.elementScrollObserveCallback,
+    );
+    // 窗口尺寸变化（fixed 定位下的容器尺寸来自 window 而非父元素）
+    window.addEventListener('resize', this.windowResizeCallback);
+  }
+
+  /**
+   * ## 集中刷新纹理边界快照
+   *
+   * 一次性读取父级样式与几何信息，真正把"读"收敛到低频回调里。
+   * 顺序上先读样式再读几何量，中间不插入 DOM 写，避免读写交错强制回流。
+   *
+   * @param style 可选的已读样式。属性变化回调里 getUsedAllStyles() 已经读过
+   * 这三个背景字段，传进来可省一次 getComputedStyle；几何量（scrollWidth /
+   * offsetLeft 等）不在 OriginStyle 中，仍需在此读取。
+   */
+  refreshTextureBoundarySource(style?: OriginStyle) {
+    const { parentNode } = this.element;
+    const { backgroundSize, backgroundAttachment, backgroundPosition } =
+      style ?? getComputedStyle(parentNode);
+    const isFixed = backgroundAttachment === 'fixed';
+    this.textureBoundarySource = {
+      backgroundSize,
+      backgroundAttachment,
+      backgroundPosition,
+      containerLeft: isFixed ? window.screenX : 0,
+      containerTop: isFixed ? window.screenY : 0,
+      // fixed 时容器取视口尺寸，否则取父元素的内容尺寸（scrollWidth/Height）
+      containerWidth: isFixed ? window.innerWidth : parentNode.scrollWidth,
+      containerHeight: isFixed ? window.innerHeight : parentNode.scrollHeight,
+      parentOffsetLeft: parentNode.offsetLeft,
+      parentOffsetTop: parentNode.offsetTop,
+    };
+  }
+
+  /** 窗口尺寸变化回调：刷新快照并标脏，不改状态、不触发重绘 */
+  private windowResizeCallback() {
+    if (dun) {
+      dog('窗口尺寸变化，刷新纹理边界快照');
+    }
+    this.refreshTextureBoundarySource();
+    this.isDirty = true;
+  }
+
+  /**
+   * ## 元素属性变化监听
+   */
+  private elementPropertyObserve() {
     const { options, element } = this;
     const { parentNode } = element;
-    if (dun) {
-      dog('初始化时估计元素的尺寸', this.originStyle);
-    }
     // 注册监听属性变化
     this.mutationObserver = new MutationObserver(mutations => {
       /**  变化值  */
@@ -171,7 +250,7 @@ export class ElementMeta {
           /**  上一次使用的值  */
           const lastStyleValues = Object.values(this.lastUseStyle ?? {});
           /**  现在的样式  */
-          const currentStyle = this.getBackgroundStyles();
+          const currentStyle = this.getUsedAllStyles();
           /** 本次的样式值  */
           const currentStyleValues = Object.values(currentStyle);
           if (dun) {
@@ -207,6 +286,9 @@ export class ElementMeta {
           }
           this.lastUseStyle = currentStyle; // 赋新值
           {
+            // 复用刚读到的样式刷新快照，避免帧首再读 DOM
+            this.refreshTextureBoundarySource(currentStyle);
+            this.isDirty = true;
             // 放到消息订阅中触发事件
             // TODO ： 校验更改是否有误
             // this.showCanvas(); // 触发隐藏元素的
@@ -220,10 +302,17 @@ export class ElementMeta {
 
     // 开始监听属性变化
     this.mutationObserver.observe(parentNode, {
-      subtree: true, // 不监听子元素的变化
+      subtree: false, // 不监听子元素的变化
       attributes: true, // 监听属性的变化
       attributeFilter: ['class', 'style'], // 监听的属性
     });
+  }
+
+  /**
+   * ## 元素尺寸发生变化监听
+   */
+  private elementSizeObserve() {
+    const { parentNode } = this.element;
     // 监听尺寸变化
     this.resizeObserver = new ResizeObserver(entries => {
       entries.forEach(e => {
@@ -239,6 +328,9 @@ export class ElementMeta {
             dog.warn('跳过本次重新加载');
           }
         } else {
+          // 父元素几何尺寸是纹理边界的输入，先刷新快照再通知订阅方
+          this.refreshTextureBoundarySource();
+          this.isDirty = true;
           // 仅允许在 canvas 渲染时触发尺寸的监听计划
           this.state.dispatch({
             type: 'sizeChange',
@@ -247,6 +339,17 @@ export class ElementMeta {
       });
     });
     this.resizeObserver.observe(parentNode);
+  }
+  /**
+   * ## 元素滚动触发监听
+   * （写成箭头函数，保留方法的 this ）
+   */
+  elementScrollObserveCallback() {
+    if (dun) {
+      dog('父级元素出现了滚动');
+    }
+    // 这里需要搭配 fixed 背景的滚动，所以不做任何处理
+    // this.isDirty = true;
   }
 
   /**
@@ -269,7 +372,7 @@ export class ElementMeta {
   /**
    *  ## 获取父级元素的样式
    */
-  getBackgroundStyles(): OriginStyle {
+  getUsedAllStyles(): OriginStyle {
     const { parentNode } = this.element;
     const computedStyle = globalThis?.getComputedStyle(parentNode);
     const style = parentNode.style;
@@ -381,10 +484,14 @@ export class ElementMeta {
     this.mutationObserver?.takeRecords();
     this.mutationObserver?.disconnect();
     this.mutationObserver = null;
-    if (dun) {
-      dog(this.mutationObserver);
-    }
+
     this.resizeObserver?.disconnect();
     this.resizeObserver = null;
+
+    this.element?.parentNode?.removeEventListener(
+      'scroll',
+      this.elementScrollObserveCallback,
+    );
+    window.removeEventListener('resize', this.windowResizeCallback);
   }
 }

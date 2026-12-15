@@ -3,16 +3,13 @@
  * @file types.ts
  * @since  周二  12/17/2024
  * @description BackgroundRipples 的类型声明文件
- * @lastModified 2026-12-13 14:44
+ * @lastModified 2026-12-14 07:18
  */
 
 /**
  * ## 图片源
  */
 export type ImageCrossOrigin = 'anonymous' | 'use-credentials' | 'no-cors';
-
-/** 背景模式 */
-export type BackgroundMode = 'image' | 'gradient' | 'color' | 'default';
 
 /**
  * # WebGL 程序
@@ -229,6 +226,10 @@ export interface RipplesDefaultData {
   loadingBackgroundColor: ['#00000000', '#00000000'];
 }
 
+/** 绘制图像类型 */
+export type DrawImageKind =
+  'image' | 'linear-gradient' | 'background-color' | 'default';
+
 /**
  * ## 绘制图像 （内部使用）
  */
@@ -236,7 +237,7 @@ export type DrawImage = {
   /**  资源  */
   resource: HTMLCanvasElement | HTMLImageElement;
   /**  类型  */
-  kind: 'image' | 'linear-gradient' | 'background-color' | 'default' | 'mix';
+  kind: DrawImageKind | 'mix';
   /**  标识  */
   tag: string;
   /** 像素宽度 */
@@ -269,6 +270,33 @@ export type BackgroundInfo = {
   pixelHeight: number;
   /** 设备的像素比 */
   dpr: number;
+};
+
+/**
+ * ## 纹理边界数据快照（内部使用）
+ *
+ * 由 ElementMeta 在属性/尺寸/窗口变化等低频回调中集中读取，
+ * computeTextureBoundaries 每帧只读此快照，避免每帧访问 DOM 引发回流。
+ */
+export type TextureBoundarySource = {
+  /** 父级 background-size 的计算值 */
+  backgroundSize: string;
+  /** 父级 background-attachment 的计算值 */
+  backgroundAttachment: string;
+  /** 父级 background-position 的计算值（原始字符串，转换在消费时完成） */
+  backgroundPosition: string;
+  /** 容器左偏移 */
+  containerLeft: number;
+  /** 容器上偏移 */
+  containerTop: number;
+  /** 容器宽 */
+  containerWidth: number;
+  /** 容器高 */
+  containerHeight: number;
+  /** 父元素相对定位父级的横向偏移（调试用） */
+  parentOffsetLeft: number;
+  /** 父元素相对定位父级的纵向偏移（调试用） */
+  parentOffsetTop: number;
 };
 
 /**

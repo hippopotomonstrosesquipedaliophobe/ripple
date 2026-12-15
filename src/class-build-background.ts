@@ -6,15 +6,22 @@
  * @copyright 2026 ©️ MrMudBean
  * @since 2026-01-22 14:17
  * @version 2.0.0-alpha.0
- * @lastModified 2026-12-13 13:11
+ * @lastModified 2026-12-15 10:57
  */
 
 import { isArray, isEmptyArray, isNull, isString } from '@vvi/is';
 import { getRandomString } from '@vvi/utils';
+import {
+  defaultSource,
+  gradientSource,
+  imageSource,
+  solidSource,
+  type SourceContext,
+} from './background-sources';
 import { CircleData } from './class-circle-data';
+import type { DataWithParameters } from './class-data-with-param';
 import type { ElementEnvironment } from './class-element-environment';
 import type { ElementMeta } from './class-element-meta';
-import type { RippleParam } from './class-param';
 import type { P } from './class-performance';
 import type { RenderData } from './class-render-data';
 import type { DrawImage } from './types';
@@ -24,11 +31,7 @@ import {
   createLinearGradientCanvas,
   createSolidColorCanvas,
 } from './utils/offscreen-canvas';
-import {
-  createImageBySrc,
-  extractUrl,
-  isNoneBackGroundColor,
-} from './utils/tools';
+import { createImageBySrc } from './utils/tools';
 
 /**
  * ## 构建背景
@@ -50,6 +53,10 @@ export class BuildBackground {
    */
   private get defaultColor(): string {
     return this.options.loadingBackgroundColor[Number(this.elementMeta.isDark)];
+  }
+  /** 来源策略的只读上下文 */
+  private get sourceContext(): SourceContext {
+    return { options: this.options, elementMeta: this.elementMeta };
   }
   /**
    * ## 最后使用
@@ -80,7 +87,7 @@ export class BuildBackground {
    * @param renderData - 渲染使用数据
    */
   constructor(
-    private readonly options: RippleParam,
+    private readonly options: DataWithParameters,
     private readonly element: ElementEnvironment,
     private readonly elementMeta: ElementMeta,
     private readonly renderData: RenderData,
@@ -213,20 +220,7 @@ export class BuildBackground {
       }
       return this.setBackgroundColor();
     }
-    const colorList =
-      (isArray(options.imgUrl) &&
-        options.imgUrl.length > 1 &&
-        options.imgUrl) ||
-      originStyle?.backgroundImage
-        .replace(/^.*linear-gradient\((.*)\).*$/, '$1')
-        .split('),')
-        .map(e => {
-          e = e.trim();
-          if (!e.endsWith(')')) e += ')';
-          return e;
-        })
-        .filter(e => e.startsWith('rgb') || e.startsWith('#')) ||
-      [];
+    const colorList = gradientSource.parse(this.sourceContext);
 
     if (colorList.length < 2) {
       if (dun) {
@@ -279,7 +273,7 @@ export class BuildBackground {
       return this.setTransparentTexture();
     }
     const { backgroundInfo } = elementMeta;
-    const drawColor = this.getNewColor();
+    const drawColor = solidSource.parse(this.sourceContext);
     const canvas = this.createCanvasByColor(drawColor);
 
     if (isNull(canvas)) {
@@ -320,7 +314,10 @@ export class BuildBackground {
    */
   private createCanvasByColor(drawColor: string): null | HTMLCanvasElement {
     const { backgroundInfo } = this.elementMeta;
-    const canvas = createSolidColorCanvas({ ...backgroundInfo, color: drawColor });
+    const canvas = createSolidColorCanvas({
+      ...backgroundInfo,
+      color: drawColor,
+    });
     if (isNull(canvas) && dun) {
       dog('当前未获取到画布的执行上下文');
       dog.type = true;
@@ -348,7 +345,7 @@ export class BuildBackground {
     const { options, elementMeta, renderData } = this;
     const { backgroundInfo } = elementMeta;
     const { styleWidth, styleHeight } = backgroundInfo;
-    const newImageSource = this.getNewImage();
+    const newImageSource = imageSource.parse(this.sourceContext);
     if (dun) {
       dog('当前获取的图像资源为', newImageSource);
     }
@@ -448,8 +445,7 @@ export class BuildBackground {
     if (dun) {
       dog.type = true;
     }
-    const { options, elementMeta, lastDrawImage } = this;
-    const { imgUrl } = options;
+    const { elementMeta, lastDrawImage } = this;
     const { backgroundInfo } = elementMeta;
     const { styleWidth, styleHeight } = backgroundInfo;
     const { tag, kind } = lastDrawImage;
@@ -459,9 +455,10 @@ export class BuildBackground {
     const heightIsEqual = lastDrawImage.styleHeight === styleHeight;
     /**  尺寸没有变换  */
     const sizeEqual = widthIsEqual && heightIsEqual;
-    if (this.checkIsImg()) {
+    const ctx = this.sourceContext;
+    if (imageSource.detect(ctx)) {
       /**  当前的渲染地址  */
-      const newImageSource: string | null = this.getNewImage();
+      const newImageSource = imageSource.changeTag(ctx);
       // 尺寸相同，资源相同，禁止变化
       if (
         kind === 'image' &&
@@ -474,9 +471,9 @@ export class BuildBackground {
         dog('通过图片校验');
       }
     }
-    if (this.checkIsLinearGradient()) {
+    if (gradientSource.detect(ctx)) {
       /**  新的获取的渐变资源  */
-      const newGradientValue = (isArray(imgUrl) && imgUrl.join('_')) || '';
+      const newGradientValue = gradientSource.changeTag(ctx);
       // 渐变禁止执行变化
       if (kind === 'linear-gradient' && sizeEqual && newGradientValue === tag)
         return true;
@@ -484,9 +481,9 @@ export class BuildBackground {
         dog('通过渐变校验', newGradientValue, tag);
       }
     }
-    if (this.checkIsSolidColor()) {
+    if (solidSource.detect(ctx)) {
       /**  当前的背景色值  */
-      const newBackgroundColor = this.getNewColor();
+      const newBackgroundColor = solidSource.changeTag(ctx);
       //  当前渲染为色值，且色值发生了变化
       if (
         kind === 'background-color' &&
@@ -523,47 +520,21 @@ export class BuildBackground {
    * ## 校验是否是背景图
    */
   checkIsImg(): boolean {
-    return this.getNewImage() !== null;
+    return imageSource.detect(this.sourceContext);
   }
 
   /**
    * ## 检验是否是渐变
    */
   checkIsLinearGradient(): boolean {
-    const { elementMeta, options } = this;
-    const { originStyle } = elementMeta;
-    if (
-      !/linear-gradient\(.*\)/.test(originStyle.backgroundImage) &&
-      !isArray(options.imgUrl)
-    ) {
-      if (dun) {
-        dog('当前不符合渐变配置');
-      }
-      return false;
-    }
-    const colorList = this.getColorList();
-    if (colorList.length < 2) return false;
-    return true;
+    return gradientSource.detect(this.sourceContext);
   }
 
   /**
    * ## 检验是否是单色背景
    */
   checkIsSolidColor(): boolean {
-    const { elementMeta, options } = this;
-    const { originStyle } = elementMeta;
-    // 验证不完全
-    if (
-      isNoneBackGroundColor(originStyle.backgroundColor) &&
-      (!isArray(options.imgUrl) || options.imgUrl.length !== 1)
-    ) {
-      if (dun) {
-        dog('当前没有配置背景色');
-        dog.type = true;
-      }
-      return false;
-    }
-    return true;
+    return solidSource.detect(this.sourceContext);
   }
 
   /**
@@ -572,64 +543,7 @@ export class BuildBackground {
    * 嗯，你们都不是，那就是我啦
    */
   checkIsDefault() {
-    return !(
-      this.checkIsImg() ||
-      this.checkIsLinearGradient() ||
-      this.checkIsSolidColor()
-    );
-  }
-
-  /**
-   *  ## 获取新的背景图
-   *
-   * 获取新的单色时已通过 {@link checkIsSolidColor()} 校验
-   *
-   * 如果遗漏或错误，返回当前颜色主题相近色
-   */
-  private getNewColor() {
-    const { options, elementMeta } = this;
-    const { originStyle } = elementMeta;
-    return (
-      (isArray(options.imgUrl) &&
-        options.imgUrl.length === 1 &&
-        options.imgUrl[0]) ||
-      originStyle?.backgroundColor ||
-      (elementMeta.isDark ? '#000000' : '#ffffff')
-    );
-  }
-
-  /**
-   * ## 获取当前的颜色列表
-   */
-  private getColorList(): string[] {
-    const { options, elementMeta } = this;
-    const { originStyle } = elementMeta;
-    return (
-      ((isArray(options.imgUrl) &&
-        options.imgUrl.length > 1 &&
-        options.imgUrl) ||
-        originStyle?.backgroundImage
-          .replace(/^.*linear-gradient\((.*)\).*$/, '$1')
-          .split('),')
-          .map(e => {
-            e = e.trim();
-            if (!e.endsWith(')')) e += ')';
-            return e;
-          })
-          .filter(e => e.startsWith('rgb') || e.startsWith('#'))) ??
-      []
-    );
-  }
-  /**
-   * ##  获取当前的背景图的地址
-   */
-  private getNewImage(): string | null {
-    const { options, elementMeta } = this;
-    const { imgUrl } = options;
-    const { lastUseStyle } = elementMeta;
-    return (
-      (isString(imgUrl) && imgUrl) || extractUrl(lastUseStyle?.backgroundImage)
-    );
+    return defaultSource.detect(this.sourceContext);
   }
 
   /**
