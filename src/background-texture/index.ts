@@ -1,0 +1,231 @@
+/**
+ * @module @vvi/class-build-background
+ * @file index.ts
+ * @description 构建默认的页面
+ * @author MrMudBean <Mr.MudBean@outlook.com>
+ * @copyright 2026 ©️ MrMudBean
+ * @since 2026-01-22 14:17
+ * @version 2.0.0-alpha.0
+ * @lastModified 2026-12-20 08:50
+ */
+
+import { isEmptyArray, isString } from '@vvi/is';
+import type { DataWithParameters } from '../class-data-with-param';
+import type { ElementMeta } from '../class-element-meta';
+import type { P } from '../class-performance';
+import type { RenderData } from '../class-render-data';
+import type { DrawImageKind } from '../types';
+import { dog } from '../utils/dog';
+import { BuildBackgroundColor } from './class-build-color';
+import { BuildDefault } from './class-build-default';
+import { BuildImage } from './class-build-image';
+import { BuildLinearGradient } from './class-build-linear-gradient';
+import type { DrawImage } from './type';
+
+/**
+ * ## 构建背景
+ * 触发构建：
+ *
+ * - 通过 {@link setImage()}   方法重新尝试加载图片
+ *    - 父级尺寸发生变化时
+ *    - 用户设定级别 `imgUrl` 发生变化时（在协调类中订阅）
+ *    - 初始化 GL 数据时
+ * - 通过 {@link setTransparentTexture()} 方法加载默认背景
+ *    - 加载背景色有误时
+ *    - 执行渐变后（绘制进度超过 1000 ）检验无下一个背景时
+ *    - 用户设置级别 `darkMode` 发生变化时（订阅消息时）
+ *
+ */
+export class BuildBackgroundTexture {
+  /**
+   * ## 默认
+   */
+  default: BuildDefault;
+  /**
+   * ## 纯色图
+   */
+  color: BuildBackgroundColor;
+  /**
+   * ## 渐变图
+   */
+  gradient: BuildLinearGradient;
+  /**
+   * ## 图像图
+   */
+  image: BuildImage;
+
+  /**
+   * ## 背景构建
+   * @param options - 用户设定参数
+   * @param renderData - 渲染使用数据
+   * @param elementMeta - canvas 数据
+   */
+  constructor(
+    private readonly options: DataWithParameters,
+    private readonly renderData: RenderData,
+    private readonly elementMeta: ElementMeta,
+    private readonly p: P,
+  ) {
+    if (dun) {
+      this.p.tag();
+    }
+    this.default = new BuildDefault(this.options, this.renderData, this.p);
+    this.color = new BuildBackgroundColor(
+      this.options,
+      this.renderData,
+      this.elementMeta,
+      this.p,
+    );
+
+    this.gradient = new BuildLinearGradient(
+      this.options,
+      this.elementMeta,
+      this.renderData,
+      this.p,
+    );
+
+    this.image = new BuildImage(
+      this.options,
+      this.elementMeta,
+      this.renderData,
+      this.p,
+    );
+    /**
+     * ## 最后使用的渲染项
+     * ~这里其实是第一次渲染的项，但由于该项是直接贴上去的，所以，现在要做一些修整。~
+     * ~让第一张背景渲染不那么突兀~
+     */
+    renderData.currentDrawImage = renderData.lastDrawImage =
+      this.default.createTransparentTexture('first-run');
+    this.load(); //  设置背景初始化完成后根据实际情况添加设定纹理
+    if (dun) {
+      this.p.tag('初始化构建背景纹理图');
+    }
+  }
+  /**
+   * ## 加载
+   *
+   * 不保证能及时响应到当前帧，且会判定完整的
+   */
+  async load() {
+    let image: DrawImage | undefined;
+    /// 如果不是图像，则使用其他逻辑。因是图像时可能出现加载问题，所以也同样需要
+    const _ = (): DrawImage =>
+      (this.gradient.is() && this.gradient.load()) ||
+      (this.color.is() && this.color.load()) ||
+      this.default.load();
+    try {
+      image = (this.image.is() && (await this.image.load())) || _();
+    } catch {
+      // 没有要执行的事件
+      image = _();
+    }
+    this.loadEnd(image);
+  }
+
+  /**
+   * ## 加载结束
+   */
+  loadEnd(image: DrawImage) {
+    const { renderData } = this;
+    const { toBeList: l } = renderData;
+    // if (renderData.lastDrawImage != renderData.currentDrawImage) {
+    //   renderData.lastDrawImage = renderData.currentDrawImage;
+    // }
+    // renderData.currentDrawImage = image; /// 这里不应当为当前渲染的项做抉择
+    l.length = renderData.isTransitioning && !isEmptyArray(l) ? 1 : 0;
+    l.push(image);
+    renderData.run(); // 开启渐变
+  }
+  /**
+   * ## 加载默认的背景
+   */
+  loadDefault() {
+    this.loadEnd(this.default.load());
+  }
+  /**
+   * ## 简单判定当前的模式
+   */
+  is(): DrawImageKind {
+    return (
+      (this.image.is() && 'image') ||
+      (this.gradient.is() && 'linear-gradient') ||
+      (this.color.is() && 'background-color') ||
+      'default'
+    );
+  }
+
+  /**
+   *  ## 是否能执行渐变
+   *
+   * 返回值为 true 时禁止渐变
+   */
+  forbiddenRunSide(): boolean {
+    if (dun) {
+      dog.type = true;
+    }
+    const { renderData } = this;
+    const { backgroundInfo, lastDrawImage } = renderData;
+    const { styleWidth, styleHeight } = backgroundInfo;
+    const { tag, kind } = lastDrawImage;
+    /**  宽相等  */
+    const widthIsEqual = lastDrawImage.styleWidth === styleWidth;
+    /**  高相等  */
+    const heightIsEqual = lastDrawImage.styleHeight === styleHeight;
+    /**  尺寸没有变换  */
+    const sizeEqual = widthIsEqual && heightIsEqual;
+
+    if (!sizeEqual) return false;
+
+    if (this.image.is()) {
+      /**  当前的渲染地址  */
+      const newImageSource = this.image.parse();
+      // 尺寸相同，资源相同，禁止变化
+      if (
+        kind === 'image' &&
+        isString(newImageSource) &&
+        newImageSource === tag
+      )
+        return true;
+      if (dun) {
+        dog('通过图片校验');
+      }
+    }
+    if (this.gradient.is()) {
+      /**  新的获取的渐变资源  */
+      const newGradientValue = this.gradient.parse();
+      // 渐变禁止执行变化
+      if (
+        kind === 'linear-gradient' &&
+        sizeEqual &&
+        newGradientValue.join('-') === tag
+      )
+        return true;
+      if (dun) {
+        dog('通过渐变校验', newGradientValue, tag);
+      }
+    }
+    if (this.color.is()) {
+      /**  当前的背景色值  */
+      const newBackgroundColor = this.color.parse();
+      //  当前渲染为色值，且色值发生了变化
+      if (
+        kind === 'background-color' &&
+        sizeEqual &&
+        tag === newBackgroundColor
+      )
+        return true;
+      if (dun) {
+        dog('通过背景色校验');
+      }
+    }
+    return false;
+  }
+
+  /**
+   * ## 注销
+   */
+  destroy() {
+    this.image.destroy();
+  }
+}

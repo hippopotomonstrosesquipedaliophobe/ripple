@@ -6,10 +6,11 @@
  * @copyright 2026 ©️ MrMudBean
  * @since 2026-01-23 01:23
  * @version 2.0.0-alpha.0
- * @lastModified 2026-12-15 13:03
+ * @lastModified 2026-12-20 08:54
  */
 
-import type { BuildBackground } from './class-build-background';
+import type { BuildBackgroundTexture } from './background-texture';
+import { getValue } from './background-texture/get-value';
 import type { DataWithParameters } from './class-data-with-param';
 import type { ElementEnvironment } from './class-element-environment';
 import type { ElementMeta } from './class-element-meta';
@@ -17,9 +18,8 @@ import type { P } from './class-performance';
 import type { RenderAction } from './class-render-action';
 import type { RenderData } from './class-render-data';
 import type { RippleGl } from './class-webgl';
-import { computeTextureBoundaries } from './compute-texture-boundaries';
+import { computeTextureBoundaries } from './utils/compute-texture-boundaries';
 import { dog } from './utils/dog';
-import { getValue } from './utils/get-value';
 
 /**
  * 执行动作
@@ -40,7 +40,7 @@ export class EventAction {
     private readonly options: DataWithParameters,
     private readonly elementMeta: ElementMeta,
     private readonly renderData: RenderData,
-    private readonly buildBackground: BuildBackground,
+    private readonly buildBackground: BuildBackgroundTexture,
     private rippleGl: RippleGl,
     private readonly renderAction: RenderAction,
     private readonly p: P,
@@ -137,8 +137,8 @@ export class EventAction {
     if (dun) {
       dog.type = true;
     }
-    const { elementMeta } = this;
-    const { backgroundInfo, lastBackgroundInfo } = elementMeta;
+    const { renderData, buildBackground } = this;
+    const { lastBackgroundInfo, backgroundInfo } = renderData;
     const { styleWidth: currentWidth, styleHeight: currentHeight } =
       backgroundInfo;
     const { styleWidth: lastWidth, styleHeight: lastHeight } =
@@ -167,7 +167,8 @@ export class EventAction {
     if (dun) {
       dog('触发再次加载背景');
     }
-    this.buildBackground.setImage();
+    /** 这里并没有更新新的状态 */
+    buildBackground.load();
   }
 
   /**
@@ -191,7 +192,7 @@ export class EventAction {
      * - 绘制四边形
      * - 交换读写 Framebuffer 索引
      */
-    const { rippleGl, elementMeta, options } = this;
+    const { rippleGl, renderData, options } = this;
     const { resolution } = options;
     const {
       gl,
@@ -201,7 +202,7 @@ export class EventAction {
       bufferWriteIndex,
       bufferReadIndex,
     } = rippleGl;
-    const { backgroundInfo } = elementMeta;
+    const { backgroundInfo } = renderData;
     const { styleWidth, styleHeight } = backgroundInfo;
     /**  元素较长的一边  */
     const longestSide = Math.max(styleWidth, styleHeight);
@@ -233,8 +234,8 @@ export class EventAction {
 
   /** 模拟雨滴下落  */
   raindropsFall() {
-    const { renderData, options, elementMeta } = this;
-    const { backgroundInfo } = elementMeta;
+    const { renderData, options } = this;
+    const { backgroundInfo } = renderData;
     const { lastRaindropsFallTime } = renderData;
     const { raindropsTimeInterval, dropRadius } = options;
     const now = Date.now();
@@ -265,7 +266,7 @@ export class EventAction {
       // ~TODO : 这里需要判定是否是仅需要执行一次而不是每次都执行~
       // 这里必须每次都要执行，但是执行需要判定是否有值变化
       ///  计算当前的纹理边界及背景图
-      computeTextureBoundaries(this.element, this.elementMeta, this.rippleGl);
+      computeTextureBoundaries(this.renderData, this.element, this.rippleGl);
     }
 
     // 当前状态为执行
@@ -335,27 +336,27 @@ export class EventAction {
       dog('当前执行');
     }
     // 当当前是第一次执行，且执行已经有了 30% 的执行进度，那么直接切换隐藏当前的显示
-    if (bbg.lastDrawImage.tag === lastTag) {
+    if (renderData.lastDrawImage.tag === lastTag) {
       if (dun) {
         dog.type = false;
         dog('当前执行的进度', renderData.currentProgress);
-        dog('当前是否是第一次执行:', options.firstRun);
-        dog('当前执行是否是设置的最后图', bbg.lastDrawImage);
+        dog('当前是否是第一次执行:', renderData.firstRun);
+        dog('当前执行是否是设置的最后图', renderData.lastDrawImage);
         dog.type = false;
       }
-      options.firstRun = true; // 重置首次加载的状态（重新加载是缓渐变）
+      renderData.firstRun = true; // 重置首次加载的状态（重新加载是缓渐变）
       options.toggleLastRunningState(); // 更新上一次执行状态
-      bbg.lastDrawImage.tag = 'first-run'; // 重要：下次开头可能因误判直接隐藏 Canvas
+      renderData.lastDrawImage.tag = 'first-run'; // 重要：下次开头可能因误判直接隐藏 Canvas
       this.elementMeta.hideCanvas(); // 隐藏 canvas
     } else {
       if (dun) {
         dog.type = true;
-        dog('当前显示的状态', bbg.lastDrawImage);
+        dog('当前显示的状态', renderData.lastDrawImage);
       }
       // 当前不是第一次执行，或当前为首次执行且已经初见影像
       // 不能直接通过隐藏背景来让背景消失，这样会导致背景在视觉上的突变
-      if (!bbg.currentDrawImage.tag.endsWith(lastTag)) {
-        bbg.toBeList.push(bbg.createTransparentTexture(lastTag));
+      if (!renderData.currentDrawImage.tag.endsWith(lastTag)) {
+        renderData.toBeList.push(bbg.default.createTransparentTexture(lastTag));
         renderData.run(); // 开启执行渐变
         // 曾尝试在这里调用状态时强制让渐变归零，而这导致了下一个状态直接渲染了跳跃式背景，而导致页面突变
       }

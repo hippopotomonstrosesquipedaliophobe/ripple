@@ -6,16 +6,16 @@
  * @copyright 2026 ©️ Mr.MudBean
  * @since 2026-12-02 08:49
  * @version 2.0.0
- * @lastModified 2026-12-12 22:32
+ * @lastModified 2026-12-19 19:28
  */
 
 import { getRandomInt } from '@vvi/utils';
-import type { ElementEnvironment } from './class-element-environment';
-import type { ElementMeta } from './class-element-meta';
-import type { P } from './class-performance';
-import type { OriginCircleData, PixelPoint } from './types';
-import { insideCircle } from './utils/circle-boundary';
-import { defaultGridSize } from './utils/data-default';
+import type { P } from '../class-performance';
+import type { RenderData } from '../class-render-data';
+import type { PixelPoint } from '../types';
+import { defaultGridSize } from '../utils/data-default';
+import { insideCircle } from './circle-boundary';
+import type { OriginCircleData } from './type';
 
 /**
  * ## 圆数据
@@ -55,8 +55,7 @@ export class CircleData {
    * 圆数据
    */
   constructor(
-    private element: ElementEnvironment,
-    private elementMeta: ElementMeta,
+    private renderData: RenderData,
     private p: P,
   ) {
     if (dun) {
@@ -90,39 +89,39 @@ export class CircleData {
    * ## 构建直径
    */
   private generateDiameter() {
-    return Math.floor(this.arrayLength * this.element.dpr);
+    return Math.floor(this.arrayLength * this.renderData.dpr);
   }
 
   /**
    * ## 设置设置开始边界
    */
   private setColorStart() {
-    return this.elementMeta.isDark ? 10 : 255;
+    return this.renderData.isDark ? 10 : 255;
   }
   /**
    * ## 设置颜色结束边界
    */
   private setColorEnd() {
-    return this.elementMeta.isDark ? 25 : 180;
+    return this.renderData.isDark ? 25 : 180;
   }
   /**
    * ## 设置透明度开始边界
    */
   private setOpacityStart(): [number, number] {
-    return this.elementMeta.isDark ? [160, 160] : [180, 120];
+    return this.renderData.isDark ? [160, 160] : [180, 120];
   }
   /**
    * ## 设置透明度结束边界
    */
   private setOpacityEnd(): [number, number] {
-    return this.elementMeta.isDark ? [250, 230] : [240, 160];
+    return this.renderData.isDark ? [250, 230] : [240, 160];
   }
 
   /**
    * ## 设置 dpr 与像素点色值
    */
   private setDpr4() {
-    return 4 * this.element.dpr;
+    return 4 * this.renderData.dpr;
   }
 
   /**
@@ -177,12 +176,11 @@ export class CircleData {
     if (dun) {
       this.p.tag();
     }
-    const dpr = this.elementMeta.dpr;
+    const dpr = this.renderData.dpr;
     /** 向右步进 */
-    const stepRight = (this.defaultBackgroundCount % this.logicDiameter) & 0;
+    const stepRight = this.defaultBackgroundCount % this.logicDiameter;
     /** 向下步进 */
-    const stepDown =
-      ((this.defaultBackgroundCount % this.logicDiameter) / 2) & 0;
+    const stepDown = (this.defaultBackgroundCount % this.logicDiameter) / 2;
     this.defaultBackgroundCount++;
 
     const dpr4 = 4 * dpr;

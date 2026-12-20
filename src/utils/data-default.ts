@@ -8,14 +8,11 @@
  * @copyright 2026 ©️ MrMudBean
  * @since 2026-01-22 11:55
  * @version 2.0.0-alpha.0
- * @lastModified 2026-12-10 14:05
+ * @lastModified 2026-12-19 17:54
  */
 
-import type {
-  BackgroundInfo,
-  RipplesDefaultData,
-  TextureBoundarySource,
-} from '../types';
+import type { BackgroundInfo } from '../background-texture/type';
+import type { RipplesDefaultData, TextureBoundarySource } from '../types';
 
 /**  TODO ： 对象改函数式编程在下一个阶段进行处理 */
 
@@ -75,6 +72,11 @@ export const defaultTextureBoundarySource: TextureBoundarySource = {
   parentOffsetLeft: 0,
   parentOffsetTop: 0,
 };
+
+/** 动画执行快慢的节奏，值越大，执行越快。默认值 18 */
+export const drawProgressStep = 18;
+/** 第一次加载时的步长 */
+export const firstDrawProgressStep = 12;
 
 /** 最低像素比值 */
 export const MinDpr = 1;

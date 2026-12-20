@@ -6,11 +6,12 @@
  * @copyright 2026 ©️ Mr.MudBean
  * @since 2026-12-13 21:59
  * @version 2.0.0
- * @lastModified 2026-12-13 21:59
+ * @lastModified 2026-12-17 12:12
  */
 
 import { isNull } from '@vvi/is';
-import type { BackgroundInfo } from '../types';
+import { dog } from '../utils/dog';
+import type { BackgroundInfo } from './type';
 
 /** 纯色画布参数 */
 export interface SolidColorCanvasParams extends BackgroundInfo {
@@ -45,14 +46,8 @@ export interface LinearGradientCanvasParams extends BackgroundInfo {
 export function createSolidColorCanvas(
   params: SolidColorCanvasParams,
 ): HTMLCanvasElement | null {
-  const {
-    color,
-    dpr,
-    pixelWidth,
-    pixelHeight,
-    styleWidth,
-    styleHeight,
-  } = params;
+  const { color, dpr, pixelWidth, pixelHeight, styleWidth, styleHeight } =
+    params;
   const canvas = document.createElement('canvas');
   const ctx = canvas.getContext('2d');
   if (isNull(ctx)) return null;
@@ -114,14 +109,8 @@ export function createCirclePatternCanvas(
 export function createLinearGradientCanvas(
   params: LinearGradientCanvasParams,
 ): HTMLCanvasElement | null {
-  const {
-    colorList,
-    dpr,
-    pixelWidth,
-    pixelHeight,
-    styleWidth,
-    styleHeight,
-  } = params;
+  const { colorList, dpr, pixelWidth, pixelHeight, styleWidth, styleHeight } =
+    params;
   const canvas = document.createElement('canvas');
   const ctx = canvas.getContext('2d');
   if (isNull(ctx)) return null;
@@ -137,5 +126,25 @@ export function createLinearGradientCanvas(
   });
   ctx.fillStyle = gradient;
   ctx.fillRect(0, 0, styleWidth, styleHeight);
+  return canvas;
+}
+
+/**
+ * ## 通过颜色生成一个离屏渲染的 canvas
+ *
+ * @param drawColor
+ */
+export function createCanvasByColor(
+  drawColor: string,
+  backgroundInfo: BackgroundInfo,
+): null | HTMLCanvasElement {
+  const canvas = createSolidColorCanvas({
+    ...backgroundInfo,
+    color: drawColor,
+  });
+  if (isNull(canvas) && dun) {
+    dog('当前未获取到画布的执行上下文');
+    dog.type = true;
+  }
   return canvas;
 }

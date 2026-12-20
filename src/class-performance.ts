@@ -6,13 +6,13 @@
  * @copyright 2026 ©️ Mr.MudBean
  * @since 2026-12-12 15:06
  * @version 2.0.0
- * @lastModified 2026-12-13 13:23
+ * @lastModified 2026-12-20 08:36
  */
 
 export type State = 0 | 1 | 2 | 3;
 
 /**
- * # 性能
+ * # 性能和时间
  */
 export class P {
   /** 开始时间 */

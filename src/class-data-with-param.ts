@@ -6,7 +6,7 @@
  * @copyright 2026 ©️ MrMudBean
  * @since 2026-01-22 02:40
  * @version 2.0.0-alpha.0
- * @lastModified 2026-12-15 10:57
+ * @lastModified 2026-12-19 17:55
  */
 
 import { isArray, isBoolean, isString, isUndefined } from '@vvi/is';
@@ -27,10 +27,6 @@ import { dog } from './utils/dog';
  */
 export class DataWithParameters {
   // ++++++++++++++++++++++ 》〉》〉》〉》 配置数据 ++++++++++++++++++++++
-
-  /** 第一次加载 */
-  firstRun: boolean = true;
-
   // 被遮盖的实际上一次执行的状态
   private _lastRunningState: boolean = false;
 
@@ -39,10 +35,6 @@ export class DataWithParameters {
     return this._lastRunningState;
   }
 
-  /** 动画执行快慢的节奏，值越大，执行越快。默认值 18 */
-  readonly drawProgressStep = 18;
-  /** 第一次加载时的步长 */
-  readonly firstDrawProgressStep = 12;
   /**  canvas 的显隐  */
   visible: boolean = false;
 
@@ -189,7 +181,6 @@ export class DataWithParameters {
 
   /** 当前的背景图模式 */
   imageKind: DrawImageKind | 'unset' = 'unset';
-
   // ++++++++++++++++++++++ 用户控制变量 《〈《〈《〈《 ++++++++++++++++++++++
 
   /**

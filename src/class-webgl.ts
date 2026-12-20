@@ -6,15 +6,14 @@
  * @copyright 2026 ©️ MrMudBean
  * @since 2026-01-22 02:44
  * @version 2.0.0-alpha.0
- * @lastModified 2026-12-15 10:59
+ * @lastModified 2026-12-19 14:01
  */
 
 import { isNull, isZero } from '@vvi/is';
-import type { BuildBackground } from './class-build-background';
 import type { DataWithParameters } from './class-data-with-param';
 import type { ElementEnvironment } from './class-element-environment';
-import type { ElementMeta } from './class-element-meta';
 import type { P } from './class-performance';
+import type { RenderData } from './class-render-data';
 import type { Program, Textures } from './types';
 import { dog } from './utils/dog';
 import {
@@ -78,23 +77,21 @@ export class RippleGl {
    *   - 当当前宿主不支持 WebGl 时将抛出错误
    *   - 当当前设备不支持 WebGl 某些特性时将抛出错误
    *
-   * @param element
    * @param options 用户使用参数
-   * @param elementMeta 传入 canvas 元素来初始化必要的数据
-   * @param buildBackground
+   * @param renderData - 渲染数据
+   * @param element
    * @param p -
    */
   constructor(
-    private readonly element: ElementEnvironment,
     private readonly options: DataWithParameters,
-    private readonly elementMeta: ElementMeta,
-    private readonly buildBackground: BuildBackground,
+    private readonly renderData: RenderData,
+    private readonly element: ElementEnvironment,
     private readonly p: P,
   ) {
     const gl = (this.gl = this.element.gl);
     const { resolution } = this.options;
     const { config } = this.element;
-    const { backgroundInfo } = this.elementMeta;
+    const { backgroundInfo } = this.renderData;
     const { pixelWidth, pixelHeight } = backgroundInfo;
     if (dun) {
       this.p.tag();
@@ -157,9 +154,6 @@ export class RippleGl {
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, 1);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
-    // TODO ：这里有较强的耦合性，需要优化加载图片的时机
-    //  设置背景
-    this.buildBackground.setImage();
     // 设置透明背景色
     gl.clearColor(0, 0, 0, 0);
     // 设置颜色的混合方式
@@ -365,9 +359,8 @@ export class RippleGl {
     if (dun) {
       dog.type = false;
     }
-    const { gl, buildBackground, elementMeta, backgroundTexture } = this;
-    const { currentDrawImage } = buildBackground;
-    const { backgroundInfo } = elementMeta;
+    const { gl, renderData, backgroundTexture } = this;
+    const { backgroundInfo, currentDrawImage } = renderData;
     const { styleWidth, styleHeight } = backgroundInfo;
 
     /**
@@ -420,7 +413,7 @@ export class RippleGl {
     // parentElement.dataset['render_img'] = textImageSource.tag;
     // parentElement.dataset['render_width'] = textImageSource.width + 'px';
     // parentElement.dataset['render_height'] = textImageSource.height + 'px';
-
+    /** TODO: 这里注释掉看效果 */
     gl.texImage2D(
       gl.TEXTURE_2D,
       0,

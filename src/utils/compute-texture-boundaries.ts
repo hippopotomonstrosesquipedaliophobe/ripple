@@ -6,19 +6,19 @@
  * @copyright 2026 ©️ Mr.MudBean
  * @since 2026-12-14 07:30
  * @version 2.0.0
- * @lastModified 2026-12-14 07:34
+ * @lastModified 2026-12-19 19:23
  */
 
-import type { ElementEnvironment } from './class-element-environment';
-import type { ElementMeta } from './class-element-meta';
-import type { RippleGl } from './class-webgl';
-import { dog } from './utils/dog';
-import { isPercentage, translateBackgroundPosition } from './utils/tools';
+import type { ElementEnvironment } from '../class-element-environment';
+import type { RenderData } from '../class-render-data';
+import type { RippleGl } from '../class-webgl';
+import { dog } from './dog';
+import { isPercentage, translateBackgroundPosition } from './tools';
 
 /**  计算纹理边界及背景图  */
 export function computeTextureBoundaries(
+  renderData: RenderData,
   element: ElementEnvironment,
-  elementMeta: ElementMeta,
   rippleGl: RippleGl,
 ) {
   if (dun) {
@@ -38,7 +38,7 @@ export function computeTextureBoundaries(
     containerHeight,
     parentOffsetLeft,
     parentOffsetTop,
-  } = elementMeta.textureBoundarySource;
+  } = renderData.textureBoundarySource;
   /**  drawingBuffer 的实际尺寸，与 draw() 的 viewport 保持同一数据源  */
   const { canvas } = element;
   /** 父元素样式 background-position 的值  */
@@ -59,7 +59,7 @@ export function computeTextureBoundaries(
   /**  背景图的高度  */
   let backgroundHeight: string | number;
 
-  const { styleWidth, styleHeight } = elementMeta.backgroundInfo;
+  const { styleWidth, styleHeight } = renderData.backgroundInfo;
   /**  背景图的尺寸  */
   if (backgroundSize === 'cover') {
     const scale = Math.max(
@@ -146,8 +146,8 @@ export function computeTextureBoundaries(
 
   /**  计算在 WebGL 着色器中使用的纹理坐标 （UV 坐标）的起点（左上角位置）   */
   rippleGl.renderProgram.uniforms.topLeft = new Float32Array([
-    -Number(backgroundX) / backgroundWidth,
-    -Number(backgroundY) / backgroundHeight,
+    -Number(backgroundX) / Number(backgroundWidth),
+    -Number(backgroundY) / Number(backgroundHeight),
   ]);
   // renderData.renderProgram.uniforms.topLeft = new Float32Array([
   //   (parentNode.offsetLeft - Number(backgroundX)) / backgroundWidth,
@@ -158,8 +158,10 @@ export function computeTextureBoundaries(
   }
   /**    */
   rippleGl.renderProgram.uniforms.bottomRight = new Float32Array([
-    rippleGl.renderProgram.uniforms.topLeft[0] + styleWidth / backgroundWidth,
-    rippleGl.renderProgram.uniforms.topLeft[1] + styleHeight / backgroundHeight,
+    rippleGl.renderProgram.uniforms.topLeft[0] +
+      styleWidth / Number(backgroundWidth),
+    rippleGl.renderProgram.uniforms.topLeft[1] +
+      styleHeight / Number(backgroundHeight),
   ]);
   /**
    * canvas 中较大的边。用 drawingBuffer 的实际尺寸，

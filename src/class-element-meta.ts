@@ -6,26 +6,19 @@
  * @copyright 2026 ©️ MrMudBean
  * @since 2026-01-21 21:32
  * @version 2.0.0-alpha.0
- * @lastModified 2026-12-15 14:53
+ * @lastModified 2026-12-19 19:22
  */
 
 import { setStyle } from '@vvi/browser';
 import { isEmptyArray } from '@vvi/is';
-import type { StateManager } from '@vvi/state';
 import { debounce, enArr } from '@vvi/utils';
 import type { DataWithParameters } from './class-data-with-param';
 import type { ElementEnvironment } from './class-element-environment';
 import type { P } from './class-performance';
-import type {
-  BackgroundInfo,
-  OriginStyle,
-  RippleState,
-  TextureBoundarySource,
-} from './types';
-import {
-  defaultBackgroundInfo,
-  defaultTextureBoundarySource,
-} from './utils/data-default';
+import type { RenderData } from './class-render-data';
+import { type StateStore } from './class-state-store';
+import type { OriginStyle } from './types';
+import { defaultBackgroundInfo } from './utils/data-default';
 import { dog } from './utils/dog';
 import { isNoneBackGroundColor, isNoneBackgroundImage } from './utils/tools';
 
@@ -33,49 +26,11 @@ import { isNoneBackGroundColor, isNoneBackgroundImage } from './utils/tools';
  * ## 渲染的 canvas 及其父级元素数据
  */
 export class ElementMeta {
-  /**
-   *  ## 背景页面的数据
-   */
-  backgroundInfo: BackgroundInfo = defaultBackgroundInfo;
-
-  /**
-   * ## 纹理边界数据快照
-   *
-   * 集中父级样式的读取到这里，由低频回调刷新。
-   * computeTextureBoundaries 每帧只读它，不再访问 DOM。
-   */
-  textureBoundarySource: TextureBoundarySource = defaultTextureBoundarySource;
-
-  /**
-   * ## 上一次的背景页面信息
-   */
-  lastBackgroundInfo: BackgroundInfo = defaultBackgroundInfo;
-
   /**  最原始的样式  */
   originStyle: OriginStyle;
   /**  上一次使用的样式  */
   lastUseStyle: OriginStyle;
 
-  /**
-   * ## 暗黑模式
-   * 该值是通过检测当前的宿主环境实际值，在实际使用时将被用户设定值覆盖
-   */
-  private _isDark: boolean = false;
-  /**
-   * ## 当前是否为暗黑模式
-   *
-   * 用户设定 > 宿主环境检测值
-   */
-  get isDark(): boolean {
-    return this.options.darkMode ?? this._isDark ?? false;
-  }
-
-  /**
-   * ## 设定环境检测暗黑模式值
-   */
-  set isDark(newValue: boolean) {
-    this._isDark = Boolean(newValue);
-  }
   /**
    * ## 当前的状态 （暗黑模式）
    */
@@ -94,9 +49,6 @@ export class ElementMeta {
   /** 首次设定父级元素的样式大概率将触发父元素的尺寸变化，且不可避免，只能通过过滤来忽略本次的渐变 */
   isFirstChange: boolean = true;
 
-  /** 设备像素比 */
-  dpr: number;
-
   /**
    * ## 当前是否是脏状态
    *
@@ -109,19 +61,21 @@ export class ElementMeta {
   /**
    *
    * @param options 用户设定数据
+   * @param renderData - 渲染数据
    * @param element canvas 元素 dom 节点
-   * @param state
+   * @param state - 状态
+   * @param p - 性能测试
    */
   constructor(
     private readonly options: DataWithParameters,
+    private readonly renderData: RenderData,
     private readonly element: ElementEnvironment,
-    private readonly state: StateManager<RippleState>,
+    private readonly state: StateStore,
     private readonly p: P,
   ) {
     if (dun) {
       this.p.tag();
     }
-    this.dpr = this.element.dpr; // 获取设备像素比
     this.setCurrentSize(); //  设置当前的尺寸
     this.mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
     this.setCanvasStyle(); /// 设置 canvas 的样式
@@ -142,8 +96,7 @@ export class ElementMeta {
    * ## 监听媒体模式的变化
    */
   private observerMediaQueryChange() {
-    /// 暗黑模式查询
-    this.isDark = this.mediaQuery.matches;
+    this.setIsDark(this.mediaQuery.matches); /// （初始化）暗黑模式查询
     // 下面的检测其实是没必要的，因为初始化的时候本身就会考虑当前的模式
     // this.canDispatchDarkChange(); // 初始化 isDark 值后需要立即更新
     this.mediaQuery.addEventListener('change', this.mediaQueryChange);
@@ -157,7 +110,7 @@ export class ElementMeta {
     if (dun) {
       dog('当前获取', ev, this);
     }
-    this.isDark = ev.matches;
+    this.setIsDark(ev.matches);
     this.canDispatchDarkChange();
   }
 
@@ -166,11 +119,18 @@ export class ElementMeta {
    */
   private canDispatchDarkChange() {
     if (this.options.darkMode === undefined) {
-      this.state.dispatch({
+      this.state.state.dispatch({
         type: 'darkMode',
-        payload: this.isDark,
+        payload: this.renderData.isDark,
       });
     }
+  }
+
+  /**
+   * ## 设置新的暗黑模式的值
+   */
+  private setIsDark(value: boolean) {
+    this.renderData.isDark = this.options.darkMode ?? value;
   }
 
   /**
@@ -205,7 +165,7 @@ export class ElementMeta {
     const { backgroundSize, backgroundAttachment, backgroundPosition } =
       style ?? getComputedStyle(parentNode);
     const isFixed = backgroundAttachment === 'fixed';
-    this.textureBoundarySource = {
+    this.renderData.textureBoundarySource = {
       backgroundSize,
       backgroundAttachment,
       backgroundPosition,
@@ -292,7 +252,7 @@ export class ElementMeta {
             // 放到消息订阅中触发事件
             // TODO ： 校验更改是否有误
             // this.showCanvas(); // 触发隐藏元素的
-            this.state.dispatch({
+            this.state.state.dispatch({
               type: 'styleChange',
             });
           }
@@ -332,7 +292,7 @@ export class ElementMeta {
           this.refreshTextureBoundarySource();
           this.isDirty = true;
           // 仅允许在 canvas 渲染时触发尺寸的监听计划
-          this.state.dispatch({
+          this.state.state.dispatch({
             type: 'sizeChange',
           });
         }
@@ -435,8 +395,9 @@ export class ElementMeta {
    * ## 设置 Canvas 的尺寸
    */
   setCanvasSize() {
-    const { canvas } = this.element;
-    const { pixelWidth, pixelHeight } = this.backgroundInfo;
+    const { element, renderData } = this;
+    const { canvas } = element;
+    const { pixelWidth, pixelHeight } = renderData.backgroundInfo;
     canvas.width = pixelWidth;
     canvas.height = pixelHeight;
   }
@@ -444,32 +405,32 @@ export class ElementMeta {
    * ## 设置当前的尺寸
    */
   setCurrentSize() {
+    const { renderData } = this;
     let width: number, height: number;
     // 获取边界尺寸并保存，防止后续步骤多次重复获取该数据并解析
     const styles = globalThis.getComputedStyle(this.element.parentNode);
     width = parseInt(styles.width);
     height = parseInt(styles.height);
     /// 储存旧值进行使用
-    if (this.backgroundInfo != defaultBackgroundInfo) {
-      this.lastBackgroundInfo = this.backgroundInfo;
+    if (renderData.backgroundInfo != defaultBackgroundInfo) {
+      renderData.lastBackgroundInfo = renderData.backgroundInfo;
     }
-    // 背景的尺寸
-    this.backgroundInfo = {
-      styleWidth: width,
-      styleHeight: height,
-      pixelWidth: Math.floor(width * this.dpr),
-      pixelHeight: Math.floor(height * this.dpr),
-      dpr: this.dpr,
-    };
+    renderData.setSize(width, height);
   }
 
   /**
    * ## 尺寸更改
    */
   sizeChange() {
-    this.dpr = this.element.dpr;
     this.setCurrentSize(); // 更新当前的尺寸数值
     this.debounceSetCanvasSize(); // 更新 canvas 的尺寸
+  }
+
+  /**
+   * ## dpr 更改
+   */
+  dprChange() {
+    this.sizeChange();
   }
 
   /**

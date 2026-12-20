@@ -6,12 +6,11 @@
  * @copyright 2026 ©️ MrMudBean
  * @since 2026-01-26 01:24
  * @version 2.0.0-alpha.0
- * @lastModified 2026-12-12 20:49
+ * @lastModified 2026-12-18 11:35
  */
 
-import { isNaN, isNull, isNumber } from '@vvi/is';
+import { isNull } from '@vvi/is';
 import type { P } from './class-performance';
-import { MaxDpr, MinDpr } from './utils/data-default';
 import { dog } from './utils/dog';
 
 /**
@@ -35,16 +34,6 @@ export class ElementEnvironment {
     arrayType: Float32ArrayConstructor | null;
   };
 
-  /** 屏幕分辨率 */
-  private _dpr: number;
-
-  /**
-   * # 设备分辨率
-   */
-  get dpr(): number {
-    return this._dpr;
-  }
-
   /**
    *
    * @param canvas 画布元素
@@ -60,7 +49,6 @@ export class ElementEnvironment {
     if (dun) {
       this.p.tag();
     }
-    this._dpr = this.getCurrentDpr(); // 初始化设备像素比
     const gl: WebGLRenderingContext | null = this.canvas.getContext('webgl');
     /**  浏览器不支持 WebGL  */
     if (isNull(gl)) {
@@ -222,26 +210,5 @@ export class ElementEnvironment {
       arrayType,
       extensions: linearSupport ? [name, nameLinear] : [name],
     };
-  }
-
-  /**
-   * # 重置设备像素比
-   * @returns - 返回当前的设备像素比
-   */
-  getCurrentDpr() {
-    const value = Math.round(
-      Math.max(MinDpr, Math.min(window.devicePixelRatio || MinDpr, MaxDpr)),
-    );
-    if (!isNumber(value) || isNaN(value)) {
-      return 1;
-    }
-    return value;
-  }
-
-  /**
-   * # 当尺寸变化
-   */
-  sizeChange() {
-    this._dpr = this.getCurrentDpr();
   }
 }

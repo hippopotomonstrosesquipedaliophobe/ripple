@@ -6,12 +6,9 @@
  * @copyright 2026 ©️ MrMudBean
  * @since 2026-01-22 03:03
  * @version 2.0.0-alpha.0
- * @lastModified 2026-12-15 10:59
+ * @lastModified 2026-12-20 08:42
  */
-
-import { loggerMiddleware, StateManager } from '@vvi/state';
-import type { Reducer } from '@vvi/state';
-import { BuildBackground } from './class-build-background';
+import { BuildBackgroundTexture } from './background-texture/index';
 import { DataWithParameters } from './class-data-with-param';
 import { ElementEnvironment } from './class-element-environment';
 import { ElementMeta } from './class-element-meta';
@@ -19,8 +16,9 @@ import { EventAction } from './class-event-action';
 import { P } from './class-performance';
 import { RenderAction } from './class-render-action';
 import { RenderData } from './class-render-data';
+import { StateStore } from './class-state-store';
 import { RippleGl } from './class-webgl';
-import type { RipplesOptions, RippleState } from './types';
+import type { RipplesOptions } from './types';
 import { defaultData } from './utils/data-default';
 import { dog } from './utils/dog';
 
@@ -49,8 +47,10 @@ import { dog } from './utils/dog';
 export class Ripples {
   /** 性能管理 */
   private p: P;
+
   /** 状态管理 */
-  private state: StateManager<RippleState>;
+  private state: StateStore;
+
   /** 节点环境 */
   private element: ElementEnvironment;
   /**  使用参数  */
@@ -60,7 +60,7 @@ export class Ripples {
   /**  渲染数据  */
   private renderData: RenderData;
   /** 构建背景逻辑 */
-  private buildBackground: BuildBackground;
+  private buildBackground: BuildBackgroundTexture;
   /** webGl 支持 */
   private gl: RippleGl;
   /** 渲染动作 */
@@ -112,9 +112,9 @@ export class Ripples {
     this.p = new P();
     this.element = this.initialElementEnvironment(canvas); // 初始化元素环境
     this.options = this.initialRippleParam(options); // 参数初始化
-    this.state = this.initialState(); // 状态管理初始化
-    this.elementMeta = this.initialElementMeta(); // 元数据初始化
     this.renderData = this.initialRenderData(); // 数据初始化
+    this.state = this.initialState();
+    this.elementMeta = this.initialElementMeta(); // 元数据初始化
     this.buildBackground = this.initialBuildBackground(); // 构建背景初始化
     this.gl = this.initialGl(); // 初始化 gl
     {
@@ -127,7 +127,7 @@ export class Ripples {
     }
     this.renderAction = this.initialRenderAction(); // 渲染动作初始化
     this.eventAction = this.initialEventAction(); // 事件动作初始化
-    this.sizeChange = this.sizeChange.bind(this);
+
     this.afterInitialized(); // 初始化完成后
   }
 
@@ -156,59 +156,40 @@ export class Ripples {
     this.initialized = true;
     return new ElementEnvironment(canvas, this.p);
   }
-
   /**
-   * ## 初始化数据
+   * ## 初始化状态管理
    */
   private initialState() {
-    if (dun) {
-      this.p.tag();
-    }
-    // 实际上，被监听的那些属性并没有被注入到初始化对象上，可能是 babel 使用转义时显式的将属性的描述符 enumerable 设定成了 false（默认值就是 false）
-    const initData = {
-      ...this.options,
-      sizeChange: 0,
-      styleChange: 0,
-    } as unknown as RippleState;
-
-    const store = new StateManager(this.reducer, initData, {
-      middleware: dun ? [loggerMiddleware] : [],
-      afterDispatch(action, state) {
-        if (dun) {
-          dog.type = !1;
-          dog.warn('执行', action, state);
-          dog.type = !0;
-        }
-      },
-    });
-    if (dun) {
-      this.p.tag('初始化数仓');
-    }
-    return store;
+    return new StateStore(this.options, this.p);
   }
 
   /**
    * ## 初始化原属元数据
    */
   private initialElementMeta() {
-    return new ElementMeta(this.options, this.element, this.state, this.p);
+    return new ElementMeta(
+      this.options,
+      this.renderData,
+      this.element,
+      this.state,
+      this.p,
+    );
   }
   /**
    * ## 初始化渲染数据
    */
   private initialRenderData() {
-    return new RenderData(this.options, this.elementMeta, this.p);
+    return new RenderData(this.p);
   }
 
   /**
    * ## 初始化构建背景
    */
   private initialBuildBackground() {
-    return new BuildBackground(
+    return new BuildBackgroundTexture(
       this.options,
-      this.element,
-      this.elementMeta,
       this.renderData,
+      this.elementMeta,
       this.p,
     );
   }
@@ -217,13 +198,7 @@ export class Ripples {
    * ## 初始化 gl
    */
   private initialGl() {
-    return new RippleGl(
-      this.element,
-      this.options,
-      this.elementMeta,
-      this.buildBackground,
-      this.p,
-    );
+    return new RippleGl(this.options, this.renderData, this.element, this.p);
   }
 
   /**
@@ -231,10 +206,9 @@ export class Ripples {
    */
   private initialRenderAction() {
     return new RenderAction(
-      this.element,
       this.options,
-      this.elementMeta,
       this.renderData,
+      this.element,
       this.buildBackground,
       this.gl,
     );
@@ -263,8 +237,17 @@ export class Ripples {
    */
   private afterInitialized() {
     if (this.initialized) {
-      this.subscribe(); // 订阅状态变化
-      this.state.subscribeAll(state => console.log(state)); // 监听所有状态变化
+      this.state.subscribe(
+        this.renderData,
+        this.buildBackground,
+        this.elementMeta,
+        this.gl,
+        this.eventAction,
+      ); // 订阅状态变化
+
+      /// 下面这一行是没有用的代码，写只是单纯的手贱
+      this.state.state.subscribeAll(state => console.log(state)); // 监听所有状态变化
+
       this.eventAction.beginWork(); // 开始工作
     }
   }
@@ -327,27 +310,7 @@ export class Ripples {
    * @param value
    */
   set(property: keyof RipplesOptions, value: unknown) {
-    if (dun) {
-      dog.type = !1;
-      dog('设置属性', property);
-    }
-    // 该属性不允许被重新赋值
-    if (property === 'loadingBackgroundColor') {
-      return;
-    }
-
-    this.options[property] = value as never;
-
-    // 数仓更新
-    this.state.dispatch({
-      type: property,
-      // 这里需要是经过 `param` 处理过的值，会过滤和校验值
-      payload: this.options[property],
-    });
-    if (dun) {
-      dog('已通知家属');
-      dog.type = !0;
-    }
+    this.state.set(this.options, property, value);
   }
   /**
    * 获取某一个参数的当前值
@@ -356,108 +319,6 @@ export class Ripples {
   get<T extends keyof RipplesOptions>(property: T): DataWithParameters[T] {
     return this.options[property];
   }
-
-  /**
-   * # 订阅数据
-   */
-  private subscribe() {
-    // 不知道这里为什么要手动绑定图片
-    // this.gl.bindImage();
-    this.state.subscribe({
-      imgUrl: newValue => {
-        if (dun) {
-          dog('哇。订阅消息来的数据耶', newValue);
-        }
-        this.buildBackground.setImage();
-      },
-      // 用户设定的暗黑模式立即通知
-      darkMode: newValue => {
-        if (dun) {
-          dog('哇。订阅消息来的数据耶', newValue);
-        }
-        // 只有在允许渐变且当前绘制下一个位默认背景时才允许立即添加透明纹理
-        if (
-          !this.buildBackground.forbiddenRunSide() &&
-          this.buildBackground.checkIsDefault()
-        ) {
-          this.buildBackground.setTransparentTexture(true);
-        }
-      },
-      /** 尺寸发生变化 */
-      sizeChange: () => {
-        if (dun) {
-          dog('哇。订阅消息来的数据耶', '！这次居然是父级元素的尺寸发生了变化');
-        }
-        this.sizeChange();
-        this.eventAction.reloadBackground();
-      },
-      /** 父级元素的样式发生变化 */
-      styleChange: () => {
-        if (dun) {
-          dog('哇。订阅消息来的数据耶', '！这次居然是父级元素的样式发生了变化');
-        }
-        this.sizeChange();
-        this.eventAction.reloadBackground();
-      },
-      playingState: newValue => {
-        if (dun) {
-          dog('哇，订阅来消息了耶！', 'playingState:', newValue);
-        }
-        if (newValue) {
-          this.eventAction.reloadBackground();
-        }
-      },
-      /** 波纹分辨率变化：重建纹理 / FBO 并同步 delta */
-      resolution: () => {
-        if (dun) {
-          dog('哇。订阅消息来的数据耶', '！这次是波纹分辨率发生了变化');
-        }
-        // 不直接用订阅值：set() dispatch 的是未校验的原始值，
-        // 非法值会被 RippleParam 拒绝，resolutionChange 内部读取校验后的 options.resolution
-        this.gl.resolutionChange();
-      },
-    });
-  }
-
-  /**
-   * ## 尺寸发生变化
-   */
-  private sizeChange() {
-    this.element.sizeChange();
-    this.elementMeta.sizeChange();
-  }
-
-  /**
-   * # # 数据更新
-   */
-  private reducer: Reducer<RippleState> = (state, action) => {
-    if (dun) {
-      dog.type = true;
-      dog('数据更新', action);
-      dog.type = true;
-    }
-    switch (action.type) {
-      case 'sizeChange':
-      case 'styleChange':
-        return {
-          ...state,
-          [action.type]: (this.state.getState()?.[action.type] || 0) + 1,
-        };
-      case 'darkMode':
-      case 'imgUrl':
-      case 'resolution':
-      case 'dropRadius':
-      case 'perturbation':
-      case 'interactive':
-      case 'accelerating':
-      case 'crossOrigin':
-      case 'playingState':
-      case 'raindropsTimeInterval':
-      case 'idleFluctuations':
-      default:
-        return { ...state, [action.type]: action.payload };
-    }
-  };
 
   /**  销毁  */
   destroy() {
@@ -485,7 +346,7 @@ export class Ripples {
       e => (renderData[e as never] = null as never),
     );
     this.renderData = null as never;
-    this.state.destroy();
+    this.state.state.destroy();
     this.elementMeta.destroy();
   }
 }

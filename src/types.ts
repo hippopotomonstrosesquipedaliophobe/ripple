@@ -3,7 +3,7 @@
  * @file types.ts
  * @since  周二  12/17/2024
  * @description BackgroundRipples 的类型声明文件
- * @lastModified 2026-12-14 07:18
+ * @lastModified 2026-12-17 11:36
  */
 
 /**
@@ -231,46 +231,9 @@ export type DrawImageKind =
   'image' | 'linear-gradient' | 'background-color' | 'default';
 
 /**
- * ## 绘制图像 （内部使用）
- */
-export type DrawImage = {
-  /**  资源  */
-  resource: HTMLCanvasElement | HTMLImageElement;
-  /**  类型  */
-  kind: DrawImageKind | 'mix';
-  /**  标识  */
-  tag: string;
-  /** 像素宽度 */
-  pixelWidth: number;
-  /**  像素高度 */
-  pixelHeight: number;
-  /**  样式宽度 */
-  styleWidth: number;
-  /**  样式高度 */
-  styleHeight: number;
-  /** 当前是否是暗黑主题模式 */
-  isDark: boolean;
-  /** 当前渲染使用分辨率 */
-  dpr: number;
-};
-
-/**
  * ## 纹理（内部使用）
  */
 export type Textures = WebGLTexture[];
-
-export type BackgroundInfo = {
-  /** 样式尺寸宽 */
-  styleWidth: number;
-  /** 样式尺寸高 */
-  styleHeight: number;
-  /** 像素尺寸宽 */
-  pixelWidth: number;
-  /** 像素尺寸高 */
-  pixelHeight: number;
-  /** 设备的像素比 */
-  dpr: number;
-};
 
 /**
  * ## 纹理边界数据快照（内部使用）
@@ -357,17 +320,3 @@ export type PixelPoint = {
 
 /** 像素（所有）点数据 */
 export type PixelData = PixelPoint[][];
-
-/** 原始信息单项 */
-export type OriginCirclePoint = {
-  /** 子元素（子元素的色值靠该值提供） */
-  child: [number, number][];
-  /**  是否在圆中 */
-  inCircle: 0 | 1;
-  /** 自身 x 轴坐标  */
-  x: number;
-  /** 自身 y 轴坐标 */
-  y: number;
-};
-/** 原始信息 */
-export type OriginCircleData = OriginCirclePoint[];

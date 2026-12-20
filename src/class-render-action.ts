@@ -6,25 +6,17 @@
  * @copyright 2026 ©️ MrMudBean
  * @since 2026-01-22 12:07
  * @version 2.0.0-alpha.0
- * @lastModified 2026-12-15 10:58
+ * @lastModified 2026-12-20 08:45
  */
 
-import {
-  isBusinessEmptyString,
-  isEmptyArray,
-  isNull,
-  isUndefined,
-  isZero,
-} from '@vvi/is';
-import type { BuildBackground } from './class-build-background';
+import { isEmptyArray, isNull, isUndefined } from '@vvi/is';
+import type { BuildBackgroundTexture } from './background-texture';
+import type { DrawImage } from './background-texture/type';
 import type { DataWithParameters } from './class-data-with-param';
 import type { ElementEnvironment } from './class-element-environment';
-import type { ElementMeta } from './class-element-meta';
 import type { RenderData } from './class-render-data';
 import type { RippleGl } from './class-webgl';
-import type { DrawImage } from './types';
 import { dog } from './utils/dog';
-import { isNoneBackGroundColor, isNoneBackgroundImage } from './utils/tools';
 
 /**
  * ## 渲染执行类
@@ -32,19 +24,17 @@ import { isNoneBackGroundColor, isNoneBackgroundImage } from './utils/tools';
 export class RenderAction {
   /**
    *
-   * @param element 元素相关数据
    * @param options 用户设定参数
-   * @param elementMeta canvas 元素等相关数据
    * @param renderData 渲染数据
+   * @param element 元素相关数据
    * @param buildBackground 构建默认的样式
    * @param rippleGl WebGl 支持
    */
   constructor(
-    private readonly element: ElementEnvironment,
     private readonly options: DataWithParameters,
-    private readonly elementMeta: ElementMeta,
     private readonly renderData: RenderData,
-    private readonly buildBackground: BuildBackground,
+    private readonly element: ElementEnvironment,
+    private readonly buildBackground: BuildBackgroundTexture,
     private rippleGl: RippleGl,
   ) {}
 
@@ -55,7 +45,7 @@ export class RenderAction {
    * **注意** ： 该方法不直接调用 {@link fade()} ，而是通过执行 `renderData.run()` 更新状态，在 `beginWork()` 中开启的执行
    */
   runSide() {
-    const { options, renderData, buildBackground } = this;
+    const { options, renderData } = this;
     if (isUndefined(renderData)) return; // 防空
     if (renderData.transparentId) clearTimeout(renderData.transparentId); // 清理栈中未执行的同类型调用，防止多次触发
     /// 设置下一个循环（下一次变化，不一定是在下一帧）
@@ -65,12 +55,10 @@ export class RenderAction {
           dog.type = true;
         }
         clearTimeout(renderData.transparentId); // 清理栈中未执行的同类型调用，防止 多次触发
-        if (dun) {
-          dog('当前执行的列表', buildBackground.toBeList);
-        }
+
         // 这里之前判定有误，因为 `buildBackground.toBeList` 一直存在
         // 且当前逻辑 `renderData` 也一定存在
-        if (!renderData || !buildBackground.toBeList) {
+        if (!renderData || !renderData.toBeList) {
           if (dun) {
             dog.warn('执行列表为空，直接退出');
           }
@@ -81,17 +69,14 @@ export class RenderAction {
         if (dun) {
           // 校验当前是否可执行
           dog('当前执行的 id', renderData.transparentId);
-          dog('当前执行的项', buildBackground.lastDrawImage);
-          dog('尚有未执行的项', buildBackground.toBeList.length);
+          dog('当前执行的项', renderData.lastDrawImage);
+          dog('尚有未执行的项', renderData.toBeList.length);
         }
 
         // 执行环境相同退出循环
         if (this.buildBackground.forbiddenRunSide()) {
           if (dun) {
-            dog(
-              '当前禁止执行循环，退出循环',
-              this.buildBackground.lastDrawImage,
-            );
+            dog('当前禁止执行循环，退出循环', renderData.lastDrawImage);
           }
           return;
         }
@@ -111,21 +96,21 @@ export class RenderAction {
    * 因为第一个背景图出现的总是那么的突兀。现在对第一个渐变判定并单独处理
    */
   fade() {
-    const { renderData, buildBackground } = this;
-    const { toBeList } = buildBackground;
+    const { renderData } = this;
+    const { toBeList: l } = renderData;
 
     if (dun) {
       dog.type = !1;
     }
 
-    if (isEmptyArray(toBeList)) {
+    if (isEmptyArray(l)) {
       return this.exitFade('由于缺少当前渲染背景，退出');
     }
 
     if (renderData.currentProgress === 0) {
       if (dun) {
-        dog('开始执行渐变，当前尚有可执行', toBeList.length);
-        toBeList.forEach((e, i) => dog(`待执行 ${i} ： `, e));
+        dog('开始执行渐变，当前尚有可执行', l.length);
+        l.forEach((e, i) => dog(`待执行 ${i} ： `, e));
       }
       // TODO
     }
@@ -153,22 +138,22 @@ export class RenderAction {
      */
     if (
       isNull(ctx) ||
-      isNull(buildBackground.lastDrawImage.resource) ||
-      isEmptyArray(toBeList)
+      isNull(renderData.lastDrawImage.resource) ||
+      isEmptyArray(l)
     ) {
       if (dun) {
         dog(
           '是我啦',
           isNull(ctx),
           '-',
-          isNull(buildBackground.lastDrawImage.resource),
+          isNull(renderData.lastDrawImage.resource),
           '-',
-          isEmptyArray(toBeList),
+          isEmptyArray(l),
         );
       }
       return this.exitFade('环境值错误');
     }
-    const { backgroundInfo, dpr } = this.elementMeta;
+    const { backgroundInfo, dpr } = renderData;
     const { pixelHeight, pixelWidth, styleHeight, styleWidth } = backgroundInfo;
     canvas.width = pixelWidth;
     canvas.height = pixelHeight;
@@ -178,7 +163,7 @@ export class RenderAction {
     {
       // ctx.globalAlpha = 1 - drawProgress;
       ctx.drawImage(
-        this.buildBackground.lastDrawImage.resource,
+        renderData.lastDrawImage.resource,
         0,
         0,
         styleWidth,
@@ -198,7 +183,7 @@ export class RenderAction {
        * 确认该错误是由于在判定 `fadeData.isTransitioning` 为 `true` 造成的第一个待执行项不存在却被设置为新的数组的第一项
        *
        */
-      ctx.drawImage(toBeList[0].resource, 0, 0, styleWidth, styleHeight);
+      ctx.drawImage(l[0].resource, 0, 0, styleWidth, styleHeight);
     }
 
     ctx.globalAlpha = 1;
@@ -206,45 +191,35 @@ export class RenderAction {
     const currentDrawImage: DrawImage = {
       resource: canvas,
       kind: 'mix',
-      tag: `${buildBackground.lastDrawImage.tag} >> ${toBeList[0].tag}`,
-      isDark: this.elementMeta.isDark,
+      tag: `${renderData.lastDrawImage.tag} >> ${l[0].tag}`,
+      isDark: this.renderData.isDark,
       ...backgroundInfo,
     };
-    buildBackground.currentDrawImage = currentDrawImage;
+    renderData.currentDrawImage = currentDrawImage;
     // 渲染渐变过程中的纹理
     this.rippleGl.bindImage();
     // 当前执行的列表中有两个（两个以上的可能性比较小）
-    if (toBeList.length > 1) {
-      buildBackground.lastDrawImage = currentDrawImage;
-      toBeList.shift(); // 直接丢弃第一个
+    if (l.length > 1) {
+      renderData.lastDrawImage = currentDrawImage;
+      l.shift(); // 直接丢弃第一个
       renderData.resetDP();
     }
   }
 
   /** 渐变结束 */
   private fadeEnd() {
-    const { buildBackground, options } = this;
-    const { toBeList } = buildBackground;
-    this.options.firstRun = false; // 已经经历过一次渐变，之后不再缓慢渐变
-    buildBackground.lastDrawImage = toBeList.shift()!; // 更新最后渲染的纹理图
+    const { buildBackground, renderData } = this;
+    const { toBeList } = renderData;
+    renderData.firstRun = false; // 已经经历过一次渐变，之后不再缓慢渐变
+    renderData.lastDrawImage = toBeList.shift()!; // 更新最后渲染的纹理图
     if (dun) {
       dog('执行渐变背景完毕，剩余可执行', toBeList);
     }
     this.rippleGl.bindImage(); // 渲染到背景图
     // 尚有未执行完毕的
-    if (isEmptyArray(toBeList)) {
-      const { lastUseStyle } = this.elementMeta;
-      // 没有设置背景色或是背景图
-      if (
-        (isNull(options.imgUrl) ||
-          isBusinessEmptyString(options.imgUrl) ||
-          isZero(options.imgUrl.length)) &&
-        isNoneBackGroundColor(lastUseStyle.backgroundColor) &&
-        isNoneBackgroundImage(lastUseStyle.backgroundImage)
-      ) {
-        // 因为此时渲染为空，需要手动添加一个默认渲染
-        buildBackground.setTransparentTexture(false); // 是否 false，将下次循环执行权交回 `runFade()` 方法
-      }
+    if (isEmptyArray(toBeList) && buildBackground.is() === 'default') {
+      // 因为此时渲染为空，需要手动添加一个默认渲染
+      buildBackground.loadDefault(); // 是否 false，将下次循环执行权交回 `runFade()` 方法
     }
     // 启用下一轮的循环
     return this.exitFade('当前执行完毕，开启下次执行');
@@ -322,7 +297,7 @@ export class RenderAction {
    * ## 更新数据
    */
   update() {
-    const { element, rippleGl, options } = this;
+    const { rippleGl, options } = this;
     const { resolution } = options;
     const {
       updateProgram,
@@ -331,7 +306,7 @@ export class RenderAction {
       bufferWriteIndex,
       bufferReadIndex,
     } = rippleGl;
-    const { gl } = element;
+    const { gl } = rippleGl;
 
     /** 这里是给 Framebuffer 挂载的纹理在初始化时设定的。因此更新波纹状态时，视口也是 resolution x resolution ,才能让片元着色器恰好写满这张波纹纹理。这里的 resolution 实际上是表示波纹模拟纹理的边上，也影响传播速度  */
     gl.viewport(0, 0, resolution, resolution);

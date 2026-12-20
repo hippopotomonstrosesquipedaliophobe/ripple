@@ -6,10 +6,10 @@
  * @copyright 2026 ©️ Mr.MudBean
  * @since 2026-12-02 10:39
  * @version 2.0.0
- * @lastModified 2026-12-07 12:23
+ * @lastModified 2026-12-17 12:07
  */
 
-import type { OriginCircleData } from '../types';
+import type { OriginCircleData } from './type';
 
 /**
  * ## 给定半径，计算出圆的边界
