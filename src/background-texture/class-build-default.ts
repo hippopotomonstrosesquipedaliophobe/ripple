@@ -6,7 +6,7 @@
  * @copyright 2026 ©️ Mr.MudBean
  * @since 2026-12-16 14:35
  * @version 2.0.0
- * @lastModified 2026-12-19 20:50
+ * @lastModified 2026-12-20 14:45
  */
 
 import { getRandomString } from '@vvi/utils';
@@ -69,7 +69,8 @@ export class BuildDefault {
       includeNumbers: true,
       includeUppercaseLetters: true,
     });
-    this.buildCircleData(); // 重要：构建新的 48 位像素图
+    // 重要：构建新的 48 位像素图
+    this.circleData.buildImageData();
     if (dun) {
       dog('添加默认纹理', tag);
     }
@@ -85,22 +86,6 @@ export class BuildDefault {
 
     // if (executeImmediately) renderData.run(); // 立即执行渐变
     return nestDrawImage;
-  }
-
-  /**
-   * ##构建默认背景的圆数据
-   *
-   * - 初始化时默认构建此数据（初始化时不是通过 {@link setTransparentTexture()} 构建，需手动配置。 TODO： 那么问题来了，为什么不通过 setTransparentTexture 构建呢？）
-   * - 每次构建新的默认背景图前构建该数据
-   */
-  private buildCircleData() {
-    if (dun) {
-      dog.type = true;
-    }
-    this.circleData.buildImageData();
-    if (dun) {
-      dog.type = true;
-    }
   }
 
   /**

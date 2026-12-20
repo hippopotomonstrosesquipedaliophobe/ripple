@@ -6,7 +6,7 @@
  * @copyright 2026 ©️ Mr.MudBean
  * @since 2026-12-02 08:49
  * @version 2.0.0
- * @lastModified 2026-12-20 11:12
+ * @lastModified 2026-12-20 15:59
  */
 
 import { getRandomInt } from '@vvi/utils';
@@ -15,7 +15,7 @@ import type { RenderData } from '../class-render-data';
 import type { PixelPoint } from '../types';
 import { defaultGridSize } from '../utils/data-default';
 import { insideCircle } from './circle-boundary';
-import type { OriginCircleData } from './type';
+import type { OriginCircleData, OriginCirclePoint } from './type';
 
 /**
  * ## 圆数据
@@ -169,6 +169,8 @@ export class CircleData {
     }
   }
 
+  private testList: OriginCirclePoint[][] = [];
+
   /**
    * ## 构建图像数据
    */
@@ -180,19 +182,17 @@ export class CircleData {
     /** 向右步进 */
     const stepRight = this.count % this.logicDiameter;
     /** 向下步进 */
-    const stepDown = (this.count % this.logicDiameter) * 2;
+    const stepDown = this.count % this.logicRadius;
     this.count++;
-
     const dpr4 = 4 * dpr;
     /** 整行色值长度 */
     const rowPixels = this.arrayLength * dpr4;
-    /** 比物理像素大一 */
-    const slightlyLargerPhysical = this.diameter + 1;
     /** 计算  */
     const computerPosition = (x: number, y: number) => {
       ((x += stepRight), (y += stepDown));
-      if (x >= slightlyLargerPhysical) x -= slightlyLargerPhysical;
-      if (y >= slightlyLargerPhysical) y -= slightlyLargerPhysical;
+      // 我真他娘的是个天才，居然在这里使用 this.diameter 来做边界判断，这太离谱了
+      while (x >= this.arrayLength) x -= this.arrayLength;
+      while (y >= this.arrayLength) y -= this.arrayLength;
       return x * dpr4 + y * rowPixels * dpr; // 这里忘了 * dpr ，导致数据未能正确铺展
     };
 
@@ -219,6 +219,7 @@ export class CircleData {
         });
       }
     }
+
     if (dun) {
       this.p.tag('构建图像数据');
     }

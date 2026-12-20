@@ -8,7 +8,7 @@
  * @copyright 2026 ©️ MrMudBean
  * @since 2026-01-22 11:55
  * @version 2.0.0-alpha.0
- * @lastModified 2026-12-19 17:54
+ * @lastModified 2026-12-20 15:56
  */
 
 import type { BackgroundInfo } from '../background-texture/type';
