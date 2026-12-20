@@ -6,7 +6,7 @@
  * @copyright 2026 ©️ MrMudBean
  * @since 2026-01-22 03:03
  * @version 2.0.0-alpha.0
- * @lastModified 2026-12-20 08:42
+ * @lastModified 2026-12-20 10:04
  */
 import { BuildBackgroundTexture } from './background-texture/index';
 import { DataWithParameters } from './class-data-with-param';
@@ -238,7 +238,6 @@ export class Ripples {
   private afterInitialized() {
     if (this.initialized) {
       this.state.subscribe(
-        this.renderData,
         this.buildBackground,
         this.elementMeta,
         this.gl,

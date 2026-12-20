@@ -6,7 +6,7 @@
  * @copyright 2026 ©️ MrMudBean
  * @since 2026-01-23 01:23
  * @version 2.0.0-alpha.0
- * @lastModified 2026-12-20 08:54
+ * @lastModified 2026-12-20 11:23
  */
 
 import type { BuildBackgroundTexture } from './background-texture';
@@ -246,6 +246,7 @@ export class EventAction {
 
     this.drop(getValue(styleWidth), getValue(styleHeight), dropRadius, 0.03);
   }
+
   /**
    * ## 开启绘制
    */
@@ -293,7 +294,8 @@ export class EventAction {
       this.p.end();
     }
     elementMeta.isDirty = false;
-    renderData.animationFrameId = requestAnimationFrame(() => this.beginWork());
+
+    renderData.animationFrameId = requestAnimationFrame(this.beginWork);
   }
 
   /** 执行（无状态，管你是正常执行还是反向销毁） */

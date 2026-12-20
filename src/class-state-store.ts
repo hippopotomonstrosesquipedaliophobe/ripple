@@ -6,7 +6,7 @@
  * @copyright 2026 ©️ Mr.MudBean
  * @since 2026-12-17 11:42
  * @version 2.0.0
- * @lastModified 2026-12-20 08:47
+ * @lastModified 2026-12-20 10:13
  */
 
 import { loggerMiddleware, StateManager, type ReducerAction } from '@vvi/state';
@@ -15,7 +15,6 @@ import type { DataWithParameters } from './class-data-with-param';
 import type { ElementMeta } from './class-element-meta';
 import type { EventAction } from './class-event-action';
 import type { P } from './class-performance';
-import type { RenderData } from './class-render-data';
 import type { RippleGl } from './class-webgl';
 import type { RipplesOptions, RippleState } from './types';
 import { dog } from './utils/dog';
@@ -34,8 +33,8 @@ export class StateStore {
     private options: DataWithParameters,
     private p: P,
   ) {
-    this.state = this.initialState(); // 状态管理初始化
     this.reducer = this.reducer.bind(this);
+    this.state = this.initialState(); // 状态管理初始化
   }
 
   /**
@@ -77,7 +76,7 @@ export class StateStore {
   ): RippleState {
     if (dun) {
       dog.type = true;
-      dog('数据更新', action);
+      dog('数据更新', action, state, this);
       dog.type = true;
     }
     switch (action.type) {
@@ -107,7 +106,6 @@ export class StateStore {
    * # 订阅数据
    */
   subscribe(
-    renderData: RenderData,
     bbg: BuildBackgroundTexture,
     elementMeta: ElementMeta,
     gl: RippleGl,

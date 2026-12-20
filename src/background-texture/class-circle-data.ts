@@ -6,7 +6,7 @@
  * @copyright 2026 ©️ Mr.MudBean
  * @since 2026-12-02 08:49
  * @version 2.0.0
- * @lastModified 2026-12-19 19:28
+ * @lastModified 2026-12-20 11:12
  */
 
 import { getRandomInt } from '@vvi/utils';
@@ -49,7 +49,7 @@ export class CircleData {
   private opacityEnd: [number, number];
 
   /** 默认背景的计数器 */
-  private defaultBackgroundCount: number = 0;
+  private count: number = 0;
   /** dpr 与像素点色值 */
   /**
    * 圆数据
@@ -178,10 +178,10 @@ export class CircleData {
     }
     const dpr = this.renderData.dpr;
     /** 向右步进 */
-    const stepRight = this.defaultBackgroundCount % this.logicDiameter;
+    const stepRight = this.count % this.logicDiameter;
     /** 向下步进 */
-    const stepDown = (this.defaultBackgroundCount % this.logicDiameter) / 2;
-    this.defaultBackgroundCount++;
+    const stepDown = (this.count % this.logicDiameter) * 2;
+    this.count++;
 
     const dpr4 = 4 * dpr;
     /** 整行色值长度 */

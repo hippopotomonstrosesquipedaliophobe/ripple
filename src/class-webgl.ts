@@ -6,7 +6,7 @@
  * @copyright 2026 ©️ MrMudBean
  * @since 2026-01-22 02:44
  * @version 2.0.0-alpha.0
- * @lastModified 2026-12-19 14:01
+ * @lastModified 2026-12-20 11:20
  */
 
 import { isNull, isZero } from '@vvi/is';
@@ -100,10 +100,6 @@ export class RippleGl {
     gl.viewport(0, 0, pixelWidth, pixelHeight);
     /// 加载扩展
     config.extensions.forEach(currentName => gl.getExtension(currentName));
-    // 移除了在 window 监听页面尺寸变化，相反的，将监听注册在了父组件
-    // window.removeEventListener('resize', this.updateSize);
-    // this.updateSize = this.updateSize.bind(this); /// 大哥说这样可以让绘制框变成新的
-    // window.addEventListener('resize', this.updateSize);
 
     /**
      * 波纹纹理与 FBO 只依赖 resolution，统一交给 createRippleTargets 创建。
@@ -158,6 +154,7 @@ export class RippleGl {
     gl.clearColor(0, 0, 0, 0);
     // 设置颜色的混合方式
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+    this.bindImage();
     if (dun) {
       this.p.tag('webGL 初始化');
     }

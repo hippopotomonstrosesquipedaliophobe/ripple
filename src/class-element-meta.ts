@@ -6,7 +6,7 @@
  * @copyright 2026 ©️ MrMudBean
  * @since 2026-01-21 21:32
  * @version 2.0.0-alpha.0
- * @lastModified 2026-12-19 19:22
+ * @lastModified 2026-12-20 10:14
  */
 
 import { setStyle } from '@vvi/browser';
@@ -76,16 +76,16 @@ export class ElementMeta {
     if (dun) {
       this.p.tag();
     }
+    this.mediaQueryChange = this.mediaQueryChange.bind(this); // 防走丢
+    this.elementScrollObserveCallback.bind(this); // 更改回调方法的 this，显式指定并防止被篡改
+    this.elementScrollObserveCallback = this.windowResizeCallback =
+      this.windowResizeCallback.bind(this);
     this.setCurrentSize(); //  设置当前的尺寸
     this.mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
     this.setCanvasStyle(); /// 设置 canvas 的样式
-    this.mediaQueryChange = this.mediaQueryChange.bind(this); // 防走丢
     this.observerMediaQueryChange(); // 监听媒体查询（主题的更替）
     // 想不明白为什么初始化之前还要放到 class-event-action 中
     this.originStyle = this.lastUseStyle = this.getUsedAllStyles();
-    this.elementScrollObserveCallback =
-      this.elementScrollObserveCallback.bind(this); // 更改回调方法的 this，显式指定并防止被篡改
-    this.windowResizeCallback = this.windowResizeCallback.bind(this);
     this.initializeObserve(); // 初始化监听父级元素的属性变换（尺寸、样式）
     if (dun) {
       this.p.tag('初始化元素元数据');
