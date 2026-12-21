@@ -6,7 +6,7 @@
  * @copyright 2026 ©️ Mr.MudBean
  * @since 2026-12-16 20:34
  * @version 2.0.0
- * @lastModified 2026-12-19 19:44
+ * @lastModified 2026-12-21 11:39
  */
 
 import { isArray, isNull } from '@vvi/is';
@@ -55,6 +55,9 @@ export class BuildBackgroundColor {
   is() {
     const { options, elementMeta } = this;
     const { originStyle } = elementMeta;
+    if (dun) {
+      dog.type = false;
+    }
     if (
       isNoneBackGroundColor(originStyle.backgroundColor) &&
       (!isArray(options.imgUrl) || options.imgUrl.length !== 1)

@@ -6,7 +6,7 @@
  * @copyright 2026 ©️ Mr.MudBean
  * @since 2026-12-16 11:37
  * @version 2.0.0
- * @lastModified 2026-12-19 21:49
+ * @lastModified 2026-12-21 16:22
  */
 
 import { isString } from '@vvi/is';
@@ -169,7 +169,6 @@ export class BuildImage {
       ...this.renderData.backgroundInfo,
     };
     resolve(nest);
-    // clearTimeout(renderData.transparentId); // 清理默认的渲染透明
 
     // if (dun) {
     //   dog('当前下载背景图', newImageSource);

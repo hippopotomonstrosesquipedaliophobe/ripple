@@ -6,7 +6,7 @@
  * @copyright 2026 ©️ MrMudBean
  * @since 2026-01-21 21:32
  * @version 2.0.0-alpha.0
- * @lastModified 2026-12-20 10:14
+ * @lastModified 2026-12-21 11:40
  */
 
 import { setStyle } from '@vvi/browser';
@@ -322,10 +322,15 @@ export class ElementMeta {
    */
   showCanvas() {
     const { canvas } = this.element;
+    if (dun) {
+      dog.type = false;
+    }
     this.options.visible = true;
     canvas.style.visibility = 'visible';
+
     if (dun) {
       dog('重写父级的行内样式');
+      dog.type = true;
     }
   }
 

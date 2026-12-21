@@ -6,7 +6,7 @@
  * @copyright 2026 ©️ Mr.MudBean
  * @since 2026-12-16 20:13
  * @version 2.0.0
- * @lastModified 2026-12-19 19:55
+ * @lastModified 2026-12-21 11:39
  */
 
 import { isArray, isNull } from '@vvi/is';
@@ -37,12 +37,16 @@ export class BuildLinearGradient {
   parse(): string[] {
     const { options, elementMeta } = this;
     const { originStyle } = elementMeta;
+    if (dun) {
+      dog.type = false;
+    }
     if (
       !/linear-gradient\(.*\)/.test(originStyle.backgroundImage) &&
       !isArray(options.imgUrl)
     ) {
       if (dun) {
         dog('当前不符合渐变配置');
+        dog.type = true;
       }
       return [];
     }

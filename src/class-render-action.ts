@@ -6,14 +6,15 @@
  * @copyright 2026 ©️ MrMudBean
  * @since 2026-01-22 12:07
  * @version 2.0.0-alpha.0
- * @lastModified 2026-12-20 08:45
+ * @lastModified 2026-12-21 11:44
  */
 
-import { isEmptyArray, isNull, isUndefined } from '@vvi/is';
+import { isEmptyArray, isNull } from '@vvi/is';
 import type { BuildBackgroundTexture } from './background-texture';
 import type { DrawImage } from './background-texture/type';
 import type { DataWithParameters } from './class-data-with-param';
 import type { ElementEnvironment } from './class-element-environment';
+import type { P } from './class-performance';
 import type { RenderData } from './class-render-data';
 import type { RippleGl } from './class-webgl';
 import { dog } from './utils/dog';
@@ -36,6 +37,7 @@ export class RenderAction {
     private readonly element: ElementEnvironment,
     private readonly buildBackground: BuildBackgroundTexture,
     private rippleGl: RippleGl,
+    private readonly p: P,
   ) {}
 
   /**
@@ -44,62 +46,47 @@ export class RenderAction {
    *
    * **注意** ： 该方法不直接调用 {@link fade()} ，而是通过执行 `renderData.run()` 更新状态，在 `beginWork()` 中开启的执行
    */
-  runSide() {
-    const { options, renderData } = this;
-    if (isUndefined(renderData)) return; // 防空
-    if (renderData.transparentId) clearTimeout(renderData.transparentId); // 清理栈中未执行的同类型调用，防止多次触发
-    /// 设置下一个循环（下一次变化，不一定是在下一帧）
-    renderData.transparentId = setTimeout(
-      () => {
-        if (dun) {
-          dog.type = true;
-        }
-        clearTimeout(renderData.transparentId); // 清理栈中未执行的同类型调用，防止 多次触发
+  nextFade() {
+    const { renderData, buildBackground } = this;
+    renderData.lastFadeEndTime = performance.now();
 
-        // 这里之前判定有误，因为 `buildBackground.toBeList` 一直存在
-        // 且当前逻辑 `renderData` 也一定存在
-        if (!renderData || !renderData.toBeList) {
-          if (dun) {
-            dog.warn('执行列表为空，直接退出');
-          }
-          return; // 防空
-        }
-        // 当前上一次为执行完毕放弃本次子执行，创建下一次执行
-        if (renderData.isTransitioning) return this.runSide();
-        if (dun) {
-          // 校验当前是否可执行
-          dog('当前执行的 id', renderData.transparentId);
-          dog('当前执行的项', renderData.lastDrawImage);
-          dog('尚有未执行的项', renderData.toBeList.length);
-        }
+    if (dun) {
+      dog.type = false;
+    }
+    /// 其实在执行前已经做了判定
+    // 当前上一次为执行完毕放弃本次子执行，创建下一次执行
+    if (renderData.isTransitioning) return;
 
-        // 执行环境相同退出循环
-        if (this.buildBackground.forbiddenRunSide()) {
-          if (dun) {
-            dog('当前禁止执行循环，退出循环', renderData.lastDrawImage);
-          }
-          return;
-        }
-        renderData.run();
-        if (dun) {
-          dog('开始渐变');
-          dog.type = true;
-        }
-      }, // 触发渐变
-      options.raindropsTimeInterval * 2,
-    );
+    if (dun) {
+      // 校验当前是否可执行
+      dog('当前执行的项', renderData.lastDrawImage);
+      dog('尚有未执行的项', renderData.toBeList.length);
+    }
+
+    // 执行环境相同退出循环
+    if (buildBackground.forbiddenRunSide()) {
+      if (dun) {
+        dog('当前禁止执行循环，退出循环', renderData.lastDrawImage);
+      }
+      return;
+    }
+    buildBackground.loadDefault();
+    renderData.run();
+    if (dun) {
+      dog('开始渐变');
+      dog.type = true;
+    }
   }
 
   /**
-   * ## 两个图像间的淡入淡出
-   *
-   * 因为第一个背景图出现的总是那么的突兀。现在对第一个渐变判定并单独处理
+   * ## 缓进缓出前
    */
-  fade() {
+  beforeFade() {
     const { renderData } = this;
     const { toBeList: l } = renderData;
 
     if (dun) {
+      this.p.tag();
       dog.type = !1;
     }
 
@@ -120,13 +107,26 @@ export class RenderAction {
     // 进度完成则结束当前的进度
     if (renderData.isEnd()) {
       this.fadeEnd();
+      if (dun) {
+        this.p.tag('结束渐变');
+      }
       return; // 结束当前的渐变
     }
-
-    renderData.dPAdd();
+    this.fade();
     if (dun) {
-      // dog('当前的渲染进度', fadeData.drawProgress, fadeData.lastDrawImage);
+      this.p.tag('结束渐变');
     }
+  }
+
+  /**
+   * ## 两个图像间的淡入淡出
+   *
+   * 因为第一个背景图出现的总是那么的突兀。现在对第一个渐变判定并单独处理
+   */
+  private fade() {
+    const { renderData } = this;
+    const { toBeList: l } = renderData;
+    renderData.dPAdd();
 
     const canvas = document.createElement('canvas');
     const ctx = canvas.getContext('2d');
@@ -136,11 +136,7 @@ export class RenderAction {
      *  这里判定了当前的执行环境并退出了执行，但是并没有设定 `isTransitioning` 值
      *
      */
-    if (
-      isNull(ctx) ||
-      isNull(renderData.lastDrawImage.resource) ||
-      isEmptyArray(l)
-    ) {
+    if (!ctx || !renderData.lastDrawImage.resource || isEmptyArray(l)) {
       if (dun) {
         dog(
           '是我啦',
@@ -195,7 +191,7 @@ export class RenderAction {
       isDark: this.renderData.isDark,
       ...backgroundInfo,
     };
-    renderData.currentDrawImage = currentDrawImage;
+    renderData.currentDrawImage = currentDrawImage; // 把渐变状态赋值给当前选项
     // 渲染渐变过程中的纹理
     this.rippleGl.bindImage();
     // 当前执行的列表中有两个（两个以上的可能性比较小）
@@ -211,7 +207,7 @@ export class RenderAction {
     const { buildBackground, renderData } = this;
     const { toBeList } = renderData;
     renderData.firstRun = false; // 已经经历过一次渐变，之后不再缓慢渐变
-    renderData.lastDrawImage = toBeList.shift()!; // 更新最后渲染的纹理图
+    renderData.currentDrawImage = renderData.lastDrawImage = toBeList.shift()!; // 更新最后渲染的纹理图
     if (dun) {
       dog('执行渐变背景完毕，剩余可执行', toBeList);
     }
@@ -231,14 +227,14 @@ export class RenderAction {
    */
   private exitFade(message: string) {
     if (dun) {
-      dog.type = true;
+      dog.type = false;
     }
     const { renderData } = this;
     renderData.isTransitioning = false;
     if (dun) {
       dog(message);
     }
-    this.runSide();
+    renderData.lastFadeEndTime = performance.now(); // 标记本次结束的时间
   }
 
   /**
@@ -259,6 +255,9 @@ export class RenderAction {
     /** 扰动系数 */
     const { textures, backgroundTexture } = rippleGl;
     const { perturbation } = options;
+    if (dun) {
+      this.p.tag();
+    }
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     /**
      * 全图视口设为 drawingBuffer 的实际尺寸。
@@ -292,6 +291,9 @@ export class RenderAction {
     gl.uniform1i(rippleGl.renderProgram.locations.samplerRipples, 1);
     rippleGl.drawQuad();
     gl.disable(gl.BLEND); //
+    if (dun) {
+      this.p.tag('绘制');
+    }
   }
   /**
    * ## 更新数据
@@ -308,6 +310,10 @@ export class RenderAction {
     } = rippleGl;
     const { gl } = rippleGl;
 
+    if (dun) {
+      this.p.tag();
+    }
+
     /** 这里是给 Framebuffer 挂载的纹理在初始化时设定的。因此更新波纹状态时，视口也是 resolution x resolution ,才能让片元着色器恰好写满这张波纹纹理。这里的 resolution 实际上是表示波纹模拟纹理的边上，也影响传播速度  */
     gl.viewport(0, 0, resolution, resolution);
     /**  将给定的 WebGLFramebuffer 绑定到目标
@@ -320,6 +326,9 @@ export class RenderAction {
     gl.useProgram(updateProgram.id!);
     rippleGl.drawQuad();
     rippleGl.swapBufferIndices();
+    if (dun) {
+      this.p.tag('更新数据');
+    }
   }
   /**
    * ## 注销清理

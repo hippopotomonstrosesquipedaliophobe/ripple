@@ -6,7 +6,7 @@
  * @copyright 2026 ©️ Mr.MudBean
  * @since 2026-12-12 15:06
  * @version 2.0.0
- * @lastModified 2026-12-20 08:36
+ * @lastModified 2026-12-21 13:26
  */
 
 export type State = 0 | 1 | 2 | 3;
@@ -70,16 +70,19 @@ export class P {
   reset() {
     if (dun) {
       const list = this.history.list;
-      if (list.length > 1 && list[list.length - 1].time > 1) {
+      /// 基本上除了更新默认的背景或者说是在动画的开始和结束，其他的都是低耗时的执行动作
+      // 所有当前最应该做的优化就是初始化和构建新的背景图时触发的高耗时
+      if (list.length > 1 && list[list.length - 1].time > 0.5) {
         console.log('-------');
         this.history.list.forEach(e => console.log(`${e.message} : ${e.time}`));
         console.log('++++++');
       }
     }
-    this.now = performance.now();
+    const now = performance.now();
+    this.now = now;
     this.history = {
       list: [],
-      start: performance.now(),
+      start: now,
       end: 0,
       duration: 0,
     };

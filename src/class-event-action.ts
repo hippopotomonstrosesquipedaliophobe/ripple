@@ -6,7 +6,7 @@
  * @copyright 2026 ©️ MrMudBean
  * @since 2026-01-23 01:23
  * @version 2.0.0-alpha.0
- * @lastModified 2026-12-20 11:23
+ * @lastModified 2026-12-21 11:12
  */
 
 import type { BuildBackgroundTexture } from './background-texture';
@@ -45,8 +45,14 @@ export class EventAction {
     private readonly renderAction: RenderAction,
     private readonly p: P,
   ) {
+    if (dun) {
+      this.p.tag();
+    }
     this.beginWork = this.beginWork.bind(this); // 防丢
     this.setupPointerEvents();
+    if (dun) {
+      this.p.tag('初始化事件');
+    }
   }
 
   /**
@@ -290,11 +296,11 @@ export class EventAction {
 
     // 如果当前已经被销毁，则直接返回
     if (this.rippleGl.disposed) return;
+    elementMeta.isDirty = false;
+
     if (dun) {
       this.p.end();
     }
-    elementMeta.isDirty = false;
-
     renderData.animationFrameId = requestAnimationFrame(this.beginWork);
   }
 
@@ -315,13 +321,24 @@ export class EventAction {
      *  可能是值  isTransitioning 出现了故障
      *  Cannot read properties of undefined (reading 'resource')
      */
+    const now = performance.now();
+
     if (isTransitioning) {
-      renderAction.fade(); // 当前绘制图像间转换（更新背景图）
+      renderAction.beforeFade(); // 当前绘制图像间转换（更新背景图）
+    } else if (
+      now - renderData.lastFadeEndTime >
+      2 * options.raindropsTimeInterval
+    ) {
+      renderAction.nextFade(); // 设置下次缓进缓存
     }
     renderAction.update(); // 数据更新
     renderAction.draw(); // 渲染
     if (dun) {
-      this.p.tag('渲染');
+      this.p.tag(
+        `渲染： 
+          标志： ${renderData.currentDrawImage.tag}
+          类型：${renderData.currentDrawImage.kind}`,
+      );
     }
   }
 

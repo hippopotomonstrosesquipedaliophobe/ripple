@@ -6,7 +6,7 @@
  * @copyright 2026 ©️ MrMudBean
  * @since 2026-01-22 02:56
  * @version 2.0.0-alpha.0
- * @lastModified 2026-12-19 22:31
+ * @lastModified 2026-12-21 10:18
  */
 
 import { isNumber } from '@vvi/is';
@@ -21,7 +21,6 @@ import {
   MaxDpr,
   MinDpr,
 } from './utils/data-default';
-import { dog } from './utils/dog';
 
 /**
  * ## 原始数据类
@@ -61,6 +60,11 @@ export class RenderData {
    */
   lastRaindropsFallTime: number = 0; // 该值不为 0 将会导致
 
+  /**
+   * ## 上一次简便渐变结束
+   */
+  lastFadeEndTime: number = 0;
+
   /**  图像资源的配置  */
   imageSource: string = '';
 
@@ -75,8 +79,6 @@ export class RenderData {
   /**  渲染 id  */
   animationFrameId: number = 0;
 
-  /**  缺省背景图时的事件 id  */
-  transparentId: number = setTimeout(Boolean);
   /**  绘制进度 (千分制)*/
   private drawProgress: number = 0;
   /**  是否处于绘制过渡状态  */
@@ -158,36 +160,11 @@ export class RenderData {
   currentImage: HTMLImageElement;
 
   /**
-   * ## 当前是否在下载图像资源
-   */
-  private currentLoadInfo = {
-    load: false,
-    src: '',
-    tag: '',
-    isDark: false,
-    width: 0,
-    height: 0,
-    dpr: 0,
-  };
-
-  /**
-   * ## 当前是否在下载图像资源
-   */
-  private lastLoadInfo = {
-    load: false,
-    src: '',
-    tag: '',
-    isDark: false,
-    width: 0,
-    height: 0,
-    dpr: 0,
-  };
-
-  /**
    *
    */
   constructor(private p: P) {
     this._dpr = this.getCurrentDpr(); // 初始化设备像素比
+    /// 伪初始化，单纯的让气质不为空（当前，这里有性能/内存损耗，忽略不计）
     this.currentImage = new Image();
     this.currentDrawImage = this.lastDrawImage = {
       resource: this.currentImage,
@@ -272,12 +249,6 @@ export class RenderData {
   destroy() {
     if (this.animationFrameId)
       window.cancelAnimationFrame(this.animationFrameId);
-    if (this.transparentId) {
-      if (dun) {
-        dog('清理时间 id', this.transparentId);
-      }
-      clearTimeout(this.transparentId);
-    }
     this.currentDrawImage = null as any;
     this.lastDrawImage = null as any;
     this.currentImage.remove();

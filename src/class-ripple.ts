@@ -6,7 +6,7 @@
  * @copyright 2026 ©️ MrMudBean
  * @since 2026-01-22 03:03
  * @version 2.0.0-alpha.0
- * @lastModified 2026-12-20 10:04
+ * @lastModified 2026-12-21 11:33
  */
 import { BuildBackgroundTexture } from './background-texture/index';
 import { DataWithParameters } from './class-data-with-param';
@@ -110,6 +110,9 @@ export class Ripples {
    */
   constructor(canvas: HTMLCanvasElement, options?: RipplesOptions) {
     this.p = new P();
+    if (dun) {
+      this.p.tag();
+    }
     this.element = this.initialElementEnvironment(canvas); // 初始化元素环境
     this.options = this.initialRippleParam(options); // 参数初始化
     this.renderData = this.initialRenderData(); // 数据初始化
@@ -127,7 +130,9 @@ export class Ripples {
     }
     this.renderAction = this.initialRenderAction(); // 渲染动作初始化
     this.eventAction = this.initialEventAction(); // 事件动作初始化
-
+    if (dun) {
+      this.p.tag('初始化完成');
+    }
     this.afterInitialized(); // 初始化完成后
   }
 
@@ -211,6 +216,7 @@ export class Ripples {
       this.element,
       this.buildBackground,
       this.gl,
+      this.p,
     );
   }
 
@@ -246,8 +252,10 @@ export class Ripples {
 
       /// 下面这一行是没有用的代码，写只是单纯的手贱
       this.state.state.subscribeAll(state => console.log(state)); // 监听所有状态变化
-
-      this.eventAction.beginWork(); // 开始工作
+      // 将执行放到下一帧执行，降低初始化时对性能的影响
+      this.renderData.animationFrameId = requestAnimationFrame(
+        this.eventAction.beginWork,
+      ); // 开始工作
     }
   }
 
@@ -272,7 +280,7 @@ export class Ripples {
    * ## 缓进缓出
    */
   fade() {
-    this.renderAction.fade();
+    this.renderAction.beforeFade();
   }
 
   /** 暂停动画涟漪状态   */

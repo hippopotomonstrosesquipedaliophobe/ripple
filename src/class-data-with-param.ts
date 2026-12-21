@@ -6,7 +6,7 @@
  * @copyright 2026 ©️ MrMudBean
  * @since 2026-01-22 02:40
  * @version 2.0.0-alpha.0
- * @lastModified 2026-12-19 17:55
+ * @lastModified 2026-12-21 11:38
  */
 
 import { isArray, isBoolean, isString, isUndefined } from '@vvi/is';
@@ -18,7 +18,6 @@ import type {
   RipplesOptions,
 } from './types';
 import { defaultData } from './utils/data-default';
-import { dog } from './utils/dog';
 
 /**
  * ## 传入参数或其他使用数据
@@ -173,9 +172,6 @@ export class DataWithParameters {
   }
   /**  当前时候为暗黑模式  */
   set darkMode(value: boolean | undefined) {
-    if (dun) {
-      dog('设置参数的暗黑模式', value);
-    }
     this._darkMode = isUndefined(value) ? undefined : Boolean(value);
   }
 
@@ -204,13 +200,13 @@ export class DataWithParameters {
     private p: P,
     _options?: RipplesOptions,
   ) {
+    if (dun) {
+      this.p.tag();
+    }
     const options = {
       ...defaultData,
       ..._options,
     };
-    if (dun) {
-      this.p.tag();
-    }
     this.perturbation = options.perturbation;
     this.resolution = options.resolution;
     this.raindropsTimeInterval = options.raindropsTimeInterval;
@@ -225,6 +221,7 @@ export class DataWithParameters {
     this.loadingBackgroundColor = this.getLoadingBg(
       options.loadingBackgroundColor,
     );
+    console.log(this.darkMode);
     if (dun) {
       this.p.tag('初始化参数');
     }

@@ -6,7 +6,7 @@
  * @copyright 2026 ©️ MrMudBean
  * @since 2026-01-22 14:17
  * @version 2.0.0-alpha.0
- * @lastModified 2026-12-20 08:50
+ * @lastModified 2026-12-21 11:19
  */
 
 import { isEmptyArray, isString } from '@vvi/is';
@@ -129,6 +129,9 @@ export class BuildBackgroundTexture {
   loadEnd(image: DrawImage) {
     const { renderData } = this;
     const { toBeList: l } = renderData;
+    if (dun) {
+      this.p.tag();
+    }
     // if (renderData.lastDrawImage != renderData.currentDrawImage) {
     //   renderData.lastDrawImage = renderData.currentDrawImage;
     // }
@@ -136,6 +139,9 @@ export class BuildBackgroundTexture {
     l.length = renderData.isTransitioning && !isEmptyArray(l) ? 1 : 0;
     l.push(image);
     renderData.run(); // 开启渐变
+    if (dun) {
+      this.p.tag('加载结束');
+    }
   }
   /**
    * ## 加载默认的背景
