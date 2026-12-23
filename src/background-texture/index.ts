@@ -6,7 +6,7 @@
  * @copyright 2026 ©️ MrMudBean
  * @since 2026-01-22 14:17
  * @version 2.0.0-alpha.0
- * @lastModified 2026-12-21 11:19
+ * @lastModified 2026-12-22 22:02
  */
 
 import { isEmptyArray, isString } from '@vvi/is';
@@ -16,10 +16,10 @@ import type { P } from '../class-performance';
 import type { RenderData } from '../class-render-data';
 import type { DrawImageKind } from '../types';
 import { dog } from '../utils/dog';
-import { BuildBackgroundColor } from './class-build-color';
-import { BuildDefault } from './class-build-default';
-import { BuildImage } from './class-build-image';
-import { BuildLinearGradient } from './class-build-linear-gradient';
+import { BuildBackgroundColor } from './class-color';
+import { BuildDefault } from './class-default';
+import { BuildImage } from './class-image';
+import { BuildLinearGradient } from './class-linear-gradient';
 import type { DrawImage } from './type';
 
 /**
@@ -203,8 +203,7 @@ export class BuildBackgroundTexture {
       // 渐变禁止执行变化
       if (
         kind === 'linear-gradient' &&
-        sizeEqual &&
-        newGradientValue.join('-') === tag
+        this.gradient.crateLinearTag(newGradientValue) === tag
       )
         return true;
       if (dun) {
@@ -215,11 +214,7 @@ export class BuildBackgroundTexture {
       /**  当前的背景色值  */
       const newBackgroundColor = this.color.parse();
       //  当前渲染为色值，且色值发生了变化
-      if (
-        kind === 'background-color' &&
-        sizeEqual &&
-        tag === newBackgroundColor
-      )
+      if (kind === 'background-color' && tag === newBackgroundColor)
         return true;
       if (dun) {
         dog('通过背景色校验');
@@ -229,9 +224,17 @@ export class BuildBackgroundTexture {
   }
 
   /**
+   * ## dpr 变化：通知默认背景重建圆点纹理
+   */
+  dprChange() {
+    this.default.dprChange();
+  }
+
+  /**
    * ## 注销
    */
   destroy() {
-    this.image.destroy();
+    this.gradient.destroy();
+    this.default.destroy();
   }
 }

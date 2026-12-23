@@ -6,7 +6,7 @@
  * @copyright 2026 ©️ Mr.MudBean
  * @since 2026-12-12 15:06
  * @version 2.0.0
- * @lastModified 2026-12-21 13:26
+ * @lastModified 2026-12-22 07:06
  */
 
 export type State = 0 | 1 | 2 | 3;
@@ -74,7 +74,14 @@ export class P {
       // 所有当前最应该做的优化就是初始化和构建新的背景图时触发的高耗时
       if (list.length > 1 && list[list.length - 1].time > 0.5) {
         console.log('-------');
-        this.history.list.forEach(e => console.log(`${e.message} : ${e.time}`));
+        this.history.list.forEach(e => {
+          const msg = `${e.message} : ${e.time}`;
+          if (e.time > 5) {
+            console.error(msg);
+          } else if (e.time > 2) {
+            console.warn(msg);
+          } else console.log(msg);
+        });
         console.log('++++++');
       }
     }

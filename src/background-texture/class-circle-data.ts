@@ -6,7 +6,7 @@
  * @copyright 2026 ©️ Mr.MudBean
  * @since 2026-12-02 08:49
  * @version 2.0.0
- * @lastModified 2026-12-20 21:07
+ * @lastModified 2026-12-22 13:13
  */
 
 import { getRandomInt } from '@vvi/utils';
@@ -34,7 +34,7 @@ export class CircleData {
    *
    * 根据实际的像素比计算的结果，而且，即便是在 dpr 为 1 的设备上， `diameter` 值也比 `logicDiameter` 大 1
    */
-  diameter: number;
+  diameter: number = 0;
 
   /** 像素点数据 */
   circleData: OriginCircleData;
@@ -50,6 +50,11 @@ export class CircleData {
 
   /** 默认背景的计数器 */
   private count: number = 0;
+
+  /** 4 倍 dpr */
+  private dpr4: number = 0;
+  /** 行像素点  */
+  private rowPixels: number = 0;
   /** dpr 与像素点色值 */
   /**
    * 圆数据
@@ -64,8 +69,8 @@ export class CircleData {
     this.logicDiameter = this.generateLogicDiameter();
     this.logicRadius = this.logicDiameter / 2;
     this.arrayLength = this.logicDiameter + 1;
-    const d = (this.diameter = this.generateDiameter());
-    this.image = new ImageData(d, d);
+    this.withDpr();
+    this.image = new ImageData(this.diameter, this.diameter);
     this.colorStart = this.setColorStart();
     this.colorEnd = this.setColorEnd();
     this.opacityStart = this.setOpacityStart();
@@ -122,6 +127,22 @@ export class CircleData {
    */
   private setDpr4() {
     return 4 * this.renderData.dpr;
+  }
+
+  /**
+   * ## 设置行像素点位
+   */
+  private setRowPixels() {
+    return this.arrayLength * this.dpr4;
+  }
+
+  /**
+   * ## 与 dpr 相关的
+   */
+  private withDpr() {
+    this.diameter = this.generateDiameter();
+    this.dpr4 = this.setDpr4();
+    this.rowPixels = this.setRowPixels();
   }
 
   /**
@@ -183,16 +204,15 @@ export class CircleData {
     const stepDown = Math.floor((this.count % this.logicDiameter) / 2);
 
     this.count++;
-    const dpr4 = 4 * dpr;
     /** 整行色值长度 */
-    const rowPixels = this.arrayLength * dpr4;
+    const rowPixels = this.arrayLength * this.dpr4;
     /** 计算  */
     const computerPosition = (x: number, y: number) => {
       ((x += stepRight), (y += stepDown));
       // 我真他娘的是个天才，居然在这里使用 this.diameter 来做边界判断，这太离谱了
       while (x >= this.arrayLength) x -= this.arrayLength;
       while (y >= this.arrayLength) y -= this.arrayLength;
-      return x * dpr4 + y * rowPixels * dpr; // 这里忘了 * dpr ，导致数据未能正确铺展
+      return x * this.dpr4 + y * rowPixels * dpr; // 这里忘了 * dpr ，导致数据未能正确铺展
     };
 
     for (let i = 0, j = this.circleData.length; i < j; i++) {
@@ -226,8 +246,7 @@ export class CircleData {
 
   /** 像素点变化 */
   dprChange() {
-    this.setDpr4();
-    const d = (this.diameter = this.generateDiameter());
-    this.image = new ImageData(d, d);
+    this.withDpr();
+    this.image = new ImageData(this.diameter, this.diameter);
   }
 }

@@ -12,15 +12,25 @@
 import { isNull, isUndefined } from '@vvi/is';
 
 /**
- *  背景色值为空
+ *  背景色值为空（全透明）
+ *
+ * `getComputedStyle` 通常返回 `rgba(0, 0, 0, 0)`，行内样式还可能是
+ * `transparent` 或带 alpha 通道的十六进制写法，统一按 alpha 是否为 0 判定。
  * @param color
  */
 export function isNoneBackGroundColor(color: string): boolean {
-  return (
-    color === 'rgba(0, 0, 0, 0)' ||
-    color === '#ffffffff' ||
-    color === 'transport'
-  );
+  if (!color) return true;
+  const value = color.trim().toLowerCase();
+  if (value === 'transparent') return true;
+  // 8 位 #RRGGBBAA 或 4 位 #RGBA，alpha 为 0 即全透明
+  if (/^#(?:[\da-f]{6}00|[\da-f]{3}0)$/.test(value)) return true;
+  // rgba(r, g, b, 0)：仅当 alpha 分量为 0 才算空（rgb 无 alpha，不算空）
+  const rgba = /^rgba\(([^)]+)\)$/.exec(value);
+  if (rgba) {
+    const alpha = rgba[1].split(',')[3];
+    if (alpha !== undefined && parseFloat(alpha) === 0) return true;
+  }
+  return false;
 }
 
 /**

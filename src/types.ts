@@ -305,6 +305,8 @@ export interface RippleState extends RipplesUseOptions {
   sizeChange: number;
   /** 父级元素的样式发生变化（计数的方式触发更新） */
   styleChange: number;
+  /** 设备像素比发生变化（计数的方式触发更新） */
+  dprChange: number;
 }
 /** 像素点值 */
 export type PixelPoint = {

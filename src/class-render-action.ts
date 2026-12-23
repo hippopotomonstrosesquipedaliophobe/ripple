@@ -6,7 +6,7 @@
  * @copyright 2026 ©️ MrMudBean
  * @since 2026-01-22 12:07
  * @version 2.0.0-alpha.0
- * @lastModified 2026-12-21 11:44
+ * @lastModified 2026-12-22 21:04
  */
 
 import { isEmptyArray, isNull } from '@vvi/is';
@@ -66,6 +66,7 @@ export class RenderAction {
     // 执行环境相同退出循环
     if (buildBackground.forbiddenRunSide()) {
       if (dun) {
+        dog.type = false;
         dog('当前禁止执行循环，退出循环', renderData.lastDrawImage);
       }
       return;
@@ -108,13 +109,13 @@ export class RenderAction {
     if (renderData.isEnd()) {
       this.fadeEnd();
       if (dun) {
-        this.p.tag('结束渐变');
+        this.p.tag('结束渐变（进度完成）');
       }
       return; // 结束当前的渐变
     }
     this.fade();
     if (dun) {
-      this.p.tag('结束渐变');
+      this.p.tag('结束渐变（执行渐变）');
     }
   }
 
@@ -125,11 +126,17 @@ export class RenderAction {
    */
   private fade() {
     const { renderData } = this;
-    const { toBeList: l } = renderData;
+    const { toBeList: l, offscreenCanvas: buffers, offscreenIndex } = renderData;
     renderData.dPAdd();
 
-    const canvas = document.createElement('canvas');
-    const ctx = canvas.getContext('2d');
+    /**
+     * 双缓冲：写入块每帧被清空重画，旧图从 lastDrawImage.resource 读取。
+     * 只要二者不指向同一块，就不会读到被清空的画布（别名 → 空白）。
+     * lastDrawImage 在下方 l.length > 1 时被设为本帧写入块，随后立即切换索引，
+     * 保证下一帧写入另一块。
+     */
+    const cWrite = buffers[offscreenIndex];
+    const ctx = cWrite.getContext('2d');
     /**
      *  bug: 2508021258（2）
      *
@@ -151,8 +158,10 @@ export class RenderAction {
     }
     const { backgroundInfo, dpr } = renderData;
     const { pixelHeight, pixelWidth, styleHeight, styleWidth } = backgroundInfo;
-    canvas.width = pixelWidth;
-    canvas.height = pixelHeight;
+    if (cWrite.width !== pixelWidth || cWrite.height !== pixelHeight) {
+      cWrite.width = pixelWidth;
+      cWrite.height = pixelHeight;
+    }
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, styleWidth, styleHeight);
     // ctx.globalCompositeOperation = 'destination-over';
@@ -185,7 +194,7 @@ export class RenderAction {
     ctx.globalAlpha = 1;
     /**  当前渲染项  */
     const currentDrawImage: DrawImage = {
-      resource: canvas,
+      resource: cWrite,
       kind: 'mix',
       tag: `${renderData.lastDrawImage.tag} >> ${l[0].tag}`,
       isDark: this.renderData.isDark,
@@ -196,7 +205,10 @@ export class RenderAction {
     this.rippleGl.bindImage();
     // 当前执行的列表中有两个（两个以上的可能性比较小）
     if (l.length > 1) {
+      // lastDrawImage 指向刚写入的本帧结果，下一帧必须写另一块，
+      // 否则下一帧 clearRect 会清空它、再被当作旧图读取 → 空白。
       renderData.lastDrawImage = currentDrawImage;
+      renderData.offscreenIndex = offscreenIndex === 0 ? 1 : 0;
       l.shift(); // 直接丢弃第一个
       renderData.resetDP();
     }
@@ -204,7 +216,7 @@ export class RenderAction {
 
   /** 渐变结束 */
   private fadeEnd() {
-    const { buildBackground, renderData } = this;
+    const { renderData } = this;
     const { toBeList } = renderData;
     renderData.firstRun = false; // 已经经历过一次渐变，之后不再缓慢渐变
     renderData.currentDrawImage = renderData.lastDrawImage = toBeList.shift()!; // 更新最后渲染的纹理图
@@ -213,10 +225,10 @@ export class RenderAction {
     }
     this.rippleGl.bindImage(); // 渲染到背景图
     // 尚有未执行完毕的
-    if (isEmptyArray(toBeList) && buildBackground.is() === 'default') {
-      // 因为此时渲染为空，需要手动添加一个默认渲染
-      buildBackground.loadDefault(); // 是否 false，将下次循环执行权交回 `runFade()` 方法
-    }
+    // if (isEmptyArray(toBeList) && buildBackground.is() === 'default') {
+    //   // 因为此时渲染为空，需要手动添加一个默认渲染
+    //   buildBackground.loadDefault(); // 是否 false，将下次循环执行权交回 `runFade()` 方法
+    // }
     // 启用下一轮的循环
     return this.exitFade('当前执行完毕，开启下次执行');
   }

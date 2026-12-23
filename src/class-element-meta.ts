@@ -6,7 +6,7 @@
  * @copyright 2026 ©️ MrMudBean
  * @since 2026-01-21 21:32
  * @version 2.0.0-alpha.0
- * @lastModified 2026-12-21 11:40
+ * @lastModified 2026-12-22 21:55
  */
 
 import { setStyle } from '@vvi/browser';
@@ -46,6 +46,13 @@ export class ElementMeta {
    */
   resizeObserver: null | ResizeObserver = null;
 
+  /**
+   * ## 设备像素比变化监听（resolution media query）
+   *
+   * 浏览器没有 devicePixelRatio 的 change 事件，每次触发后需按新 dpr 重新注册。
+   */
+  private dprMediaQuery: MediaQueryList | null = null;
+
   /** 首次设定父级元素的样式大概率将触发父元素的尺寸变化，且不可避免，只能通过过滤来忽略本次的渐变 */
   isFirstChange: boolean = true;
 
@@ -77,9 +84,9 @@ export class ElementMeta {
       this.p.tag();
     }
     this.mediaQueryChange = this.mediaQueryChange.bind(this); // 防走丢
-    this.elementScrollObserveCallback.bind(this); // 更改回调方法的 this，显式指定并防止被篡改
-    this.elementScrollObserveCallback = this.windowResizeCallback =
-      this.windowResizeCallback.bind(this);
+    this.elementScrollObserveCallback = this.elementScrollObserveCallback.bind(this);
+    this.windowResizeCallback = this.windowResizeCallback.bind(this);
+    this.dprChangeCallback = this.dprChangeCallback.bind(this);
     this.setCurrentSize(); //  设置当前的尺寸
     this.mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
     this.setCanvasStyle(); /// 设置 canvas 的样式
@@ -139,15 +146,39 @@ export class ElementMeta {
   private initializeObserve() {
     // 建立快照初值：复用构造时已读的 originStyle，且在 showCanvas 写 DOM 之前读取
     this.refreshTextureBoundarySource(this.originStyle);
+    this.refreshPointerRect();
     this.showCanvas(); /// 这里注释了隐藏
     this.elementPropertyObserve(); // 监听元素属性变化
     this.elementSizeObserve(); // 监听元素尺寸变化
-    this.element?.parentNode?.addEventListener(
-      'scroll',
-      this.elementScrollObserveCallback,
-    );
+    // 用捕获阶段监听页面内所有滚动（fixed 背景偏移随任意祖先滚动变化）
+    window.addEventListener('scroll', this.elementScrollObserveCallback, true);
     // 窗口尺寸变化（fixed 定位下的容器尺寸来自 window 而非父元素）
     window.addEventListener('resize', this.windowResizeCallback);
+    this.observeDprChange();
+  }
+
+  /**
+   * ## 注册设备像素比变化监听
+   *
+   * 用 `(resolution: <dpr>dppx)` 媒体查询捕捉跨屏拖动、浏览器缩放等 dpr 变化。
+   * 该查询是一次性的：触发后条件不再匹配，必须用新的 dpr 重新注册。
+   */
+  private observeDprChange() {
+    const dpr = window.devicePixelRatio || 1;
+    this.dprMediaQuery = window.matchMedia(`(resolution: ${dpr}dppx)`);
+    this.dprMediaQuery.addEventListener('change', this.dprChangeCallback);
+  }
+
+  /** dpr 变化回调：重新注册监听并触发更新链路 */
+  private dprChangeCallback() {
+    this.dprMediaQuery?.removeEventListener('change', this.dprChangeCallback);
+    this.observeDprChange();
+    // 生效 dpr 经过 clamp/round，原始 dpr 变化但生效值可能未变（如 1.5 -> 1.6 均取 2）
+    if (this.renderData.getCurrentDpr() === this.renderData.dpr) return;
+    if (dun) {
+      dog('设备像素比变化', window.devicePixelRatio);
+    }
+    this.dprChange();
   }
 
   /**
@@ -165,12 +196,15 @@ export class ElementMeta {
     const { backgroundSize, backgroundAttachment, backgroundPosition } =
       style ?? getComputedStyle(parentNode);
     const isFixed = backgroundAttachment === 'fixed';
+    // fixed 背景以视口为定位基准，而 canvas 覆盖在父元素上：
+    // 需减去父元素相对视口的偏移，把背景坐标换算到 canvas 坐标系
+    const rect = isFixed ? parentNode.getBoundingClientRect() : null;
     this.renderData.textureBoundarySource = {
       backgroundSize,
       backgroundAttachment,
       backgroundPosition,
-      containerLeft: isFixed ? window.screenX : 0,
-      containerTop: isFixed ? window.screenY : 0,
+      containerLeft: rect ? -rect.left : 0,
+      containerTop: rect ? -rect.top : 0,
       // fixed 时容器取视口尺寸，否则取父元素的内容尺寸（scrollWidth/Height）
       containerWidth: isFixed ? window.innerWidth : parentNode.scrollWidth,
       containerHeight: isFixed ? window.innerHeight : parentNode.scrollHeight,
@@ -179,11 +213,45 @@ export class ElementMeta {
     };
   }
 
+  /**
+   * ## 父元素相对视口的位置与边框宽度快照
+   *
+   * 供 EventAction.dropAtPointer 把 pointer.clientX/Y 换算到 canvas 坐标。
+   * 在低频回调中刷新，避免每次 mousemove（还要乘以 accelerating 倍）读 DOM。
+   */
+  pointerRect: {
+    left: number;
+    top: number;
+    borderLeft: number;
+    borderTop: number;
+  } = { left: 0, top: 0, borderLeft: 0, borderTop: 0 };
+
+  /** 刷新父元素视口偏移与边框宽度 */
+  refreshPointerRect() {
+    const { parentNode } = this.element;
+    const style = getComputedStyle(parentNode);
+    const rect = parentNode.getBoundingClientRect();
+    this.pointerRect = {
+      left: rect.left,
+      top: rect.top,
+      borderLeft: parseInt(style.borderLeftWidth) || 0,
+      borderTop: parseInt(style.borderTopWidth) || 0,
+    };
+  }
+
+  /** 滚动只改变父元素相对视口的位置，边框宽度不变 */
+  refreshPointerRectOnScroll() {
+    const rect = this.element.parentNode.getBoundingClientRect();
+    this.pointerRect.left = rect.left;
+    this.pointerRect.top = rect.top;
+  }
+
   /** 窗口尺寸变化回调：刷新快照并标脏，不改状态、不触发重绘 */
   private windowResizeCallback() {
     if (dun) {
       dog('窗口尺寸变化，刷新纹理边界快照');
     }
+    this.refreshPointerRect();
     this.refreshTextureBoundarySource();
     this.isDirty = true;
   }
@@ -199,6 +267,8 @@ export class ElementMeta {
       /**  变化值  */
       mutations.forEach(mutation => {
         if (mutation.target !== parentNode) return;
+        // 边框变化不参与背景样式比对，但会影响 pointer 坐标换算，需同步刷新
+        this.refreshPointerRect();
         if (mutation.type === 'attributes' && options.visible) {
           if (dun) {
             dog('父级元素的属性变更');
@@ -280,6 +350,7 @@ export class ElementMeta {
         if (e.target !== parentNode) return;
         // 避免页面微变和子元素加载后页面的回流导致的重绘引起的微调
         if (dun) {
+          dog.type = false;
           dog('监听的父级元素发生了尺寸变化', entries);
         }
         if (this.isFirstChange) {
@@ -289,6 +360,7 @@ export class ElementMeta {
           }
         } else {
           // 父元素几何尺寸是纹理边界的输入，先刷新快照再通知订阅方
+          this.refreshPointerRect();
           this.refreshTextureBoundarySource();
           this.isDirty = true;
           // 仅允许在 canvas 渲染时触发尺寸的监听计划
@@ -302,14 +374,23 @@ export class ElementMeta {
   }
   /**
    * ## 元素滚动触发监听
-   * （写成箭头函数，保留方法的 this ）
+   *
+   * 仅 fixed 背景下需要刷新快照并标脏：此时父元素相对视口的偏移随滚动改变，
+   * 而背景本身固定在视口。普通 scroll 背景与父元素同步滚动，无需处理。
    */
   elementScrollObserveCallback() {
-    if (dun) {
-      dog('父级元素出现了滚动');
+    // 滚动改变父元素相对视口的位置，需同步 pointer 换算基准
+    this.refreshPointerRectOnScroll();
+    if (
+      this.renderData.textureBoundarySource.backgroundAttachment !== 'fixed'
+    ) {
+      return;
     }
-    // 这里需要搭配 fixed 背景的滚动，所以不做任何处理
-    // this.isDirty = true;
+    if (dun) {
+      dog('fixed 背景下出现滚动，刷新纹理边界快照');
+    }
+    this.refreshTextureBoundarySource();
+    this.isDirty = true;
   }
 
   /**
@@ -433,9 +514,14 @@ export class ElementMeta {
 
   /**
    * ## dpr 更改
+   *
+   * 更新渲染数据的 dpr 与像素尺寸、同步 canvas backing store，
+   * 再由状态订阅链重建圆点纹理与背景。
    */
   dprChange() {
-    this.sizeChange();
+    this.renderData.dprChange();
+    this.debounceSetCanvasSize();
+    this.state.state.dispatch({ type: 'dprChange' });
   }
 
   /**
@@ -454,10 +540,13 @@ export class ElementMeta {
     this.resizeObserver?.disconnect();
     this.resizeObserver = null;
 
-    this.element?.parentNode?.removeEventListener(
+    window.removeEventListener(
       'scroll',
       this.elementScrollObserveCallback,
+      true,
     );
     window.removeEventListener('resize', this.windowResizeCallback);
+    this.dprMediaQuery?.removeEventListener('change', this.dprChangeCallback);
+    this.dprMediaQuery = null;
   }
 }

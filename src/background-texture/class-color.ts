@@ -1,12 +1,12 @@
 /**
  * @module @vvi/ripple/class-build-color
- * @file class-build-color.ts
+ * @file class-color.ts
  * @description 设置为纯色
  * @author Mr.MudBean <Mr.MudBean@outlook.com>
  * @copyright 2026 ©️ Mr.MudBean
  * @since 2026-12-16 20:34
  * @version 2.0.0
- * @lastModified 2026-12-21 11:39
+ * @lastModified 2026-12-22 20:36
  */
 
 import { isArray, isNull } from '@vvi/is';
@@ -24,6 +24,10 @@ import type { DrawImage } from './type';
  *
  */
 export class BuildBackgroundColor {
+  /**
+   * ## 离屏渲染的值
+   */
+  // private c1: HTMLCanvasElement;
   /**
    *
    */

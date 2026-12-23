@@ -6,7 +6,7 @@
  * @copyright 2026 ©️ MrMudBean
  * @since 2026-01-22 02:56
  * @version 2.0.0-alpha.0
- * @lastModified 2026-12-21 10:18
+ * @lastModified 2026-12-22 22:32
  */
 
 import { isNumber } from '@vvi/is';
@@ -147,17 +147,27 @@ export class RenderData {
    * ## 最后使用
    * 如果 toBeList 为空值，则当前渲染的为此纹理绘制的图像
    */
-  lastDrawImage: DrawImage;
+  lastDrawImage!: DrawImage;
   /**
    * ## 当前绘制的图像  
    * 永远必须存在的渲染项，在过度时展示的是过渡中的状态
    */
-  currentDrawImage: DrawImage;
+  currentDrawImage!: DrawImage;
 
   /**
    * ## 当前图片数据（方便注销）
    */
-  currentImage: HTMLImageElement;
+  currentImage!: HTMLImageElement;
+  /**
+   * ## 辅助离屏画布（双缓冲）
+   *
+   * render-action 用它合成渐变中间态的图像。两块画布交替充当「写入目标」与「旧图来源」：
+   * 写入块每帧被清空重画，旧图从另一块读取，避免 lastDrawImage 与写入目标指向同一块
+   * 而读到被清空的画布（别名），这正是尺寸变化时页面空白的根因。
+   */
+  offscreenCanvas: [HTMLCanvasElement, HTMLCanvasElement];
+  /** 当前作为写入目标的离屏画布索引（0 或 1） */
+  offscreenIndex: 0 | 1 = 0;
 
   /**
    *
@@ -165,14 +175,10 @@ export class RenderData {
   constructor(private p: P) {
     this._dpr = this.getCurrentDpr(); // 初始化设备像素比
     /// 伪初始化，单纯的让气质不为空（当前，这里有性能/内存损耗，忽略不计）
-    this.currentImage = new Image();
-    this.currentDrawImage = this.lastDrawImage = {
-      resource: this.currentImage,
-      kind: 'default',
-      tag: '初始化',
-      isDark: this.isDark,
-      ...this.backgroundInfo,
-    };
+    this.offscreenCanvas = [
+      document.createElement('canvas'),
+      document.createElement('canvas'),
+    ];
   }
 
   /**
@@ -251,8 +257,12 @@ export class RenderData {
       window.cancelAnimationFrame(this.animationFrameId);
     this.currentDrawImage = null as any;
     this.lastDrawImage = null as any;
-    this.currentImage.remove();
-    this.currentImage = null as any;
+    if (this.currentImage) {
+      this.currentImage.remove();
+      this.currentImage = null as any;
+    }
     this.toBeList.length = 0;
+    this.offscreenCanvas = null as any;
+    this.offscreenIndex = 0;
   }
 }

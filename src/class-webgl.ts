@@ -6,7 +6,7 @@
  * @copyright 2026 ©️ MrMudBean
  * @since 2026-01-22 02:44
  * @version 2.0.0-alpha.0
- * @lastModified 2026-12-20 11:20
+ * @lastModified 2026-12-21 17:09
  */
 
 import { isNull, isZero } from '@vvi/is';
@@ -23,6 +23,14 @@ import {
   updateProgramFragmentSource,
   vertexShader,
 } from './utils/gl-source';
+
+/**
+ * 顶点着色器中 `attribute vec2 vertex` 的统一 location。
+ *
+ * WebGL 规范不保证唯一 attribute 一定被分配到 0；必须在 linkProgram 之前
+ * 用 bindAttribLocation 显式绑定，drawQuad 的 vertexAttribPointer 才能安全地写 0。
+ */
+const VERTEX_ATTRIB_LOCATION = 0;
 
 /**
  * ## webGl
@@ -161,6 +169,14 @@ export class RippleGl {
   }
 
   /**
+   * ## 分布初始化
+   * 该方法仅用于在初始化构建时调用
+   */
+  step() {
+    return this;
+  }
+
+  /**
    * ## 创建 / 重建波纹纹理与 FBO
    *
    * 只处理依赖 resolution 的资源：两张波纹纹理、两个 FBO、`textureDelta` 和双缓冲索引。
@@ -280,6 +296,9 @@ export class RippleGl {
     _uniformValues?: string,
   ) {
     const { gl } = this;
+    if (dun) {
+      this.p.tag();
+    }
     /** program 也需要放到对象上以方便通过其 id 注销 */
     const program: Program = {
       id: gl.createProgram(),
@@ -297,6 +316,8 @@ export class RippleGl {
     gl.attachShader(program.id, vertexShader);
     /**  向 WebGLProgram 添加一个顶点着色器  */
     gl.attachShader(program.id, fragmentShader);
+    /** 链接前显式绑定 vertex 到 location 0，不能依赖驱动自动分配（见 VERTEX_ATTRIB_LOCATION） */
+    gl.bindAttribLocation(program.id, VERTEX_ATTRIB_LOCATION, 'vertex');
     /**
      * 最佳实践：program 链接后立刻 deleteShader()
      *
@@ -313,7 +334,7 @@ export class RippleGl {
       gl.deleteShader(fragmentShader);
     }
     gl.useProgram(program.id);
-    gl.enableVertexAttribArray(0);
+    gl.enableVertexAttribArray(VERTEX_ATTRIB_LOCATION);
     let match;
 
     const shaderCode = vertexSource + fragmentSource;
@@ -328,6 +349,9 @@ export class RippleGl {
     while (!isNull((match = regex.exec(shaderCode)))) {
       const name = match[2];
       program.locations[name] = gl.getUniformLocation(program.id, name)!;
+    }
+    if (dun) {
+      this.p.tag('构建 program');
     }
     return program;
   }
@@ -354,6 +378,7 @@ export class RippleGl {
    */
   bindImage() {
     if (dun) {
+      this.p.tag();
       dog.type = false;
     }
     const { gl, renderData, backgroundTexture } = this;
@@ -420,6 +445,7 @@ export class RippleGl {
       currentDrawImage.resource,
     );
     if (dun) {
+      this.p.tag('绑定纹理图像');
       dog.type = true;
     }
   }
@@ -433,7 +459,7 @@ export class RippleGl {
     const { gl } = this.element;
 
     gl.bindBuffer(gl.ARRAY_BUFFER, this.quad);
-    gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+    gl.vertexAttribPointer(VERTEX_ATTRIB_LOCATION, 2, gl.FLOAT, false, 0, 0);
     gl.drawArrays(gl.TRIANGLE_FAN, 0, 4);
   }
 

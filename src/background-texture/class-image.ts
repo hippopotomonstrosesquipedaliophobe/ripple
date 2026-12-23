@@ -1,12 +1,12 @@
 /**
  * @module @vvi/ripple/class-build-image
- * @file class-build-image.ts
+ * @file class-image.ts
  * @description 设定图像背景
  * @author Mr.MudBean <Mr.MudBean@outlook.com>
  * @copyright 2026 ©️ Mr.MudBean
  * @since 2026-12-16 11:37
  * @version 2.0.0
- * @lastModified 2026-12-21 16:22
+ * @lastModified 2026-12-22 22:28
  */
 
 import { isString } from '@vvi/is';
@@ -22,7 +22,10 @@ import type { DrawImage } from './type';
  * ## 构建图像
  */
 export class BuildImage {
-  currentImage: HTMLImageElement | null = null;
+  /**
+   * 当前渲染的图片地址
+   */
+  private currentSrc: string = '';
   /**
    *
    */
@@ -79,14 +82,12 @@ export class BuildImage {
     const { backgroundInfo, isDark } = renderData;
     const { styleWidth, styleHeight } = backgroundInfo;
     const newImageSource = this.parse();
-
+    if (!newImageSource) return Promise.reject();
     options.imageKind = 'image'; // 设置新的状态
     if (dun) {
       dog('当前获取的图像资源为', newImageSource);
     }
-    // 倘若图片资源未更改，则无需从新下载（但需要有值前提下）
-    // 图片资源未更改，但是尺寸发生变化时亦会触发该方法
-    renderData.imageSource = newImageSource!;
+
     return new Promise((resolve, reject) => {
       // 虚假来源意味着没有背景。
       if (!newImageSource) {
@@ -105,12 +106,20 @@ export class BuildImage {
       // 当图像源是数据 URI 时禁用 CORS。
       // TODO
       image.crossOrigin = options.crossOrigin;
-      this.currentImage = image;
+      // 倘若图片资源未更改，则无需从新下载（但需要有值前提下）
+      // 图片资源未更改，但是尺寸发生变化时亦会触发该方法
+      renderData.imageSource = this.currentSrc = image.src;
+
+      this.renderData.currentImage = image;
       //  图像资源如果存在则直接加载执行
       if (image.complete) {
         this.loaded(resolve, reject);
       } else {
         image.onload = () => {
+          if (this.renderData.currentImage.src !== this.currentSrc) {
+            reject();
+            return;
+          }
           if (image.naturalWidth === 0 || image.naturalHeight === 0) {
             if (dun) {
               dog('下载图片失败');
@@ -149,7 +158,7 @@ export class BuildImage {
    * @param reject - 拒绝后执行（关系到执行下一个状态）
    */
   private loaded(resolve: (value: DrawImage) => void, reject: () => void) {
-    const image = this.currentImage;
+    const image = this.renderData.currentImage;
     if (!image) {
       reject();
       return;
@@ -210,15 +219,5 @@ export class BuildImage {
     // if (dun) {
     //   dog.type = true;
     // }
-  }
-
-  /**
-   * ## 注销
-   */
-  destroy() {
-    if (this.currentImage) {
-      this.currentImage.onload = null;
-      this.currentImage.onerror = null;
-    }
   }
 }

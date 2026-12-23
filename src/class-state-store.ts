@@ -49,6 +49,7 @@ export class StateStore {
       ...this.options,
       sizeChange: 0,
       styleChange: 0,
+      dprChange: 0,
     } as unknown as RippleState;
 
     const store = new StateManager(this.reducer, initData, {
@@ -82,6 +83,7 @@ export class StateStore {
     switch (action.type) {
       case 'sizeChange':
       case 'styleChange':
+      case 'dprChange':
         return {
           ...state,
           [action.type]: (this.state.getState()?.[action.type] || 0) + 1,
@@ -146,6 +148,15 @@ export class StateStore {
           dog('哇。订阅消息来的数据耶', '！这次居然是父级元素的样式发生了变化');
         }
         sizeChange();
+        eventAction.reloadBackground();
+      },
+      /** 设备像素比发生变化 */
+      dprChange: () => {
+        if (dun) {
+          dog('哇。订阅消息来的数据耶', '！这次是设备像素比发生了变化');
+        }
+        // 顺序：renderData 已更新 dpr 与像素尺寸；这里先重建圆点纹理，再重载背景
+        bbg.dprChange();
         eventAction.reloadBackground();
       },
       playingState: newValue => {

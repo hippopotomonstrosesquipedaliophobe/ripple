@@ -6,7 +6,7 @@
  * @copyright 2026 ©️ MrMudBean
  * @since 2026-01-22 03:03
  * @version 2.0.0-alpha.0
- * @lastModified 2026-12-21 11:33
+ * @lastModified 2026-12-22 22:00
  */
 import { BuildBackgroundTexture } from './background-texture/index';
 import { DataWithParameters } from './class-data-with-param';
@@ -136,6 +136,15 @@ export class Ripples {
     this.afterInitialized(); // 初始化完成后
   }
 
+  /**
+   * ## 分布初始化
+   * 该方法仅用于在初始化构建时调用
+   * *该方法暂未实现*
+   */
+  static step() {
+    return this;
+  }
+
   // ---***---***---***--- 初始化部分开始  ---***---***---***---
 
   /**
@@ -250,8 +259,6 @@ export class Ripples {
         this.eventAction,
       ); // 订阅状态变化
 
-      /// 下面这一行是没有用的代码，写只是单纯的手贱
-      this.state.state.subscribeAll(state => console.log(state)); // 监听所有状态变化
       // 将执行放到下一帧执行，降低初始化时对性能的影响
       this.renderData.animationFrameId = requestAnimationFrame(
         this.eventAction.beginWork,
@@ -335,7 +342,6 @@ export class Ripples {
     }
     this.renderAction.destroy();
 
-    this.buildBackground.destroy();
     this.eventAction.destroy();
     {
       /// 销毁当前对  WebGLRenderingContext 的引用
@@ -347,6 +353,7 @@ export class Ripples {
     if (dun) {
       dog('销毁 render 证据');
     }
+    this.buildBackground.destroy();
     renderData.destroy();
     /// 销毁执行上下文本身
     Object.keys(renderData).forEach(

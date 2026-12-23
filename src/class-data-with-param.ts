@@ -6,7 +6,7 @@
  * @copyright 2026 ©️ MrMudBean
  * @since 2026-01-22 02:40
  * @version 2.0.0-alpha.0
- * @lastModified 2026-12-21 11:38
+ * @lastModified 2026-12-21 22:02
  */
 
 import { isArray, isBoolean, isString, isUndefined } from '@vvi/is';
@@ -221,7 +221,6 @@ export class DataWithParameters {
     this.loadingBackgroundColor = this.getLoadingBg(
       options.loadingBackgroundColor,
     );
-    console.log(this.darkMode);
     if (dun) {
       this.p.tag('初始化参数');
     }

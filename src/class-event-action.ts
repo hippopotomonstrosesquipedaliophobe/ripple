@@ -6,7 +6,7 @@
  * @copyright 2026 ©️ MrMudBean
  * @since 2026-01-23 01:23
  * @version 2.0.0-alpha.0
- * @lastModified 2026-12-21 11:12
+ * @lastModified 2026-12-21 17:01
  */
 
 import type { BuildBackgroundTexture } from './background-texture';
@@ -113,21 +113,11 @@ export class EventAction {
     radius: number,
     strength: number,
   ) {
-    const { element } = this;
-
-    const { parentNode } = element;
-    const style = window.getComputedStyle(parentNode);
-    const borderLeft = parseInt(style.borderLeftWidth) || 0,
-      borderTop = parseInt(style.borderTopWidth) || 0;
-    /**
-     *
-     * pointer.pageX 点击事件触发的位置相对于页面来说的，包含滚动的距离
-     * this.parentElement.offsetLeft 父元素左上角相对于定位元素的左边界偏移像素值
-     * borderLeft 边框的宽度
-     */
-    const parentPosition = parentNode.getBoundingClientRect();
-    const dropX = pointer.clientX - parentPosition.left - borderLeft;
-    const dropY = pointer.clientY - parentPosition.top - borderTop;
+    // clientX/Y 相对视口，减去父元素视口偏移与边框宽度，换算到 canvas 内容区坐标
+    // 二者均由 ElementMeta 在低频回调中刷新，高频 pointermove 只读内存快照
+    const { left, top, borderLeft, borderTop } = this.elementMeta.pointerRect;
+    const dropX = pointer.clientX - left - borderLeft;
+    const dropY = pointer.clientY - top - borderTop;
     this.drop(dropX, dropY, radius, strength);
   }
 
