@@ -9,7 +9,8 @@
 /**
  * ## 图片源
  */
-export type ImageCrossOrigin = 'anonymous' | 'use-credentials' | 'no-cors';
+/** 与 HTMLImageElement.crossOrigin 的合法取值一致（'' 表示不跨域） */
+export type ImageCrossOrigin = '' | 'anonymous' | 'use-credentials';
 
 /**
  * # WebGL 程序
@@ -183,7 +184,7 @@ export interface RipplesDefaultData {
   /**
    * ## 图片源
    */
-  crossOrigin: 'no-cors';
+  crossOrigin: 'anonymous';
   /**
    * ## 当前涟漪的状态
    *

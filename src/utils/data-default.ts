@@ -8,7 +8,7 @@
  * @copyright 2026 ©️ MrMudBean
  * @since 2026-01-22 11:55
  * @version 2.0.0-alpha.0
- * @lastModified 2026-12-20 15:56
+ * @lastModified 2026-12-24 22:56
  */
 
 import type { BackgroundInfo } from '../background-texture/type';
@@ -34,7 +34,7 @@ export const defaultData: RipplesDefaultData = {
   dropRadius: 12,
   perturbation: 0.01,
   interactive: true,
-  crossOrigin: 'no-cors',
+  crossOrigin: 'anonymous',
   playingState: true,
   accelerating: 1,
   raindropsTimeInterval: 3650,
@@ -74,9 +74,9 @@ export const defaultTextureBoundarySource: TextureBoundarySource = {
 };
 
 /** 动画执行快慢的节奏，值越大，执行越快。默认值 18 */
-export const drawProgressStep = 18;
+export const drawProgressStep = 3;
 /** 第一次加载时的步长 */
-export const firstDrawProgressStep = 12;
+export const firstDrawProgressStep = 8;
 
 /** 最低像素比值 */
 export const MinDpr = 1;

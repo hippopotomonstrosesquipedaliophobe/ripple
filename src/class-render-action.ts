@@ -6,7 +6,7 @@
  * @copyright 2026 ©️ MrMudBean
  * @since 2026-01-22 12:07
  * @version 2.0.0-alpha.0
- * @lastModified 2026-12-22 21:04
+ * @lastModified 2026-12-24 23:01
  */
 
 import { isEmptyArray, isNull } from '@vvi/is';
@@ -74,6 +74,7 @@ export class RenderAction {
     buildBackground.loadDefault();
     renderData.run();
     if (dun) {
+      dog.type = false;
       dog('开始渐变');
       dog.type = true;
     }
@@ -126,7 +127,11 @@ export class RenderAction {
    */
   private fade() {
     const { renderData } = this;
-    const { toBeList: l, offscreenCanvas: buffers, offscreenIndex } = renderData;
+    const {
+      toBeList: l,
+      offscreenCanvas: buffers,
+      offscreenIndex,
+    } = renderData;
     renderData.dPAdd();
 
     /**
@@ -135,7 +140,9 @@ export class RenderAction {
      * lastDrawImage 在下方 l.length > 1 时被设为本帧写入块，随后立即切换索引，
      * 保证下一帧写入另一块。
      */
-    const cWrite = buffers[offscreenIndex];
+    const cWrite =
+      buffers[offscreenIndex] ??
+      (buffers[offscreenIndex] = document.createElement('canvas'));
     const ctx = cWrite.getContext('2d');
     /**
      *  bug: 2508021258（2）
@@ -196,7 +203,7 @@ export class RenderAction {
     const currentDrawImage: DrawImage = {
       resource: cWrite,
       kind: 'mix',
-      tag: `${renderData.lastDrawImage.tag} >> ${l[0].tag}`,
+      tag: `${renderData.lastDrawImage.tag.slice(0, 50)} >> ${l[0].tag}`,
       isDark: this.renderData.isDark,
       ...backgroundInfo,
     };
@@ -221,6 +228,7 @@ export class RenderAction {
     renderData.firstRun = false; // 已经经历过一次渐变，之后不再缓慢渐变
     renderData.currentDrawImage = renderData.lastDrawImage = toBeList.shift()!; // 更新最后渲染的纹理图
     if (dun) {
+      dog.type = false;
       dog('执行渐变背景完毕，剩余可执行', toBeList);
     }
     this.rippleGl.bindImage(); // 渲染到背景图
@@ -247,7 +255,12 @@ export class RenderAction {
       dog(message);
     }
     renderData.lastFadeEndTime = performance.now(); // 标记本次结束的时间
+    this.buildBackground.loadRAFDefault(); // 分帧加载一个默认的背景图
   }
+
+  /**
+   * ## 闲时加载一个默认的背景资源待用。
+   */
 
   /**
    * ## 绘制

@@ -148,7 +148,7 @@ export class DataWithParameters {
   }
 
   /**  crossOrigin  （是否跨域） */
-  crossOrigin: ImageCrossOrigin = 'no-cors';
+  crossOrigin: ImageCrossOrigin = 'anonymous';
 
   /**  当前执行的状态  */
   private running: boolean = false;
@@ -193,7 +193,7 @@ export class DataWithParameters {
    * - `interactive` - 是否与鼠标交互，缺省为 `true
    * - `playingState` - 当前执行的状态，缺省为 `true`
    * - `imgUrl` - 传入的背景图片，缺省为 `undefined`
-   * - `crossOrigin` - 是否跨域，缺省为 `no-cors`
+   * - `crossOrigin` - 图片跨域模式，缺省为 `anonymous`
    * - `darkMode` - 当前时候为暗黑模式，缺省为 `undefined`
    */
   constructor(

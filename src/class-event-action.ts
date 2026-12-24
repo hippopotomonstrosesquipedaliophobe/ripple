@@ -6,7 +6,7 @@
  * @copyright 2026 ©️ MrMudBean
  * @since 2026-01-23 01:23
  * @version 2.0.0-alpha.0
- * @lastModified 2026-12-21 17:01
+ * @lastModified 2026-12-24 12:33
  */
 
 import type { BuildBackgroundTexture } from './background-texture';
@@ -25,6 +25,9 @@ import { dog } from './utils/dog';
  * 执行动作
  */
 export class EventAction {
+  /** 上一次帧循环时 WebGL 上下文是否处于丢失状态（用于检测恢复边沿） */
+  private wasContextLost: boolean = false;
+
   /**
    *
    * @param element
@@ -250,8 +253,21 @@ export class EventAction {
     if (dun) {
       dog.type = !1;
     }
-    const { renderData, options, elementMeta } = this;
+    const { renderData, options, elementMeta, rippleGl } = this;
     const { playingState, lastRunningState } = options;
+
+    if (rippleGl.disposed) return;
+    // 上下文丢失期间不做任何渲染，仅维持 rAF 循环等待恢复
+    if (rippleGl.contextLost) {
+      this.wasContextLost = true;
+      renderData.animationFrameId = requestAnimationFrame(this.beginWork);
+      return;
+    }
+    // 恢复边沿：重建的 renderProgram.uniforms 为空，需重算纹理边界
+    if (this.wasContextLost) {
+      this.wasContextLost = false;
+      elementMeta.isDirty = true;
+    }
 
     if (dun) {
       this.p.reset();
@@ -284,8 +300,6 @@ export class EventAction {
       // 上一次是停止状态，当前依旧是停止状态
     }
 
-    // 如果当前已经被销毁，则直接返回
-    if (this.rippleGl.disposed) return;
     elementMeta.isDirty = false;
 
     if (dun) {
@@ -344,6 +358,7 @@ export class EventAction {
       dog.type = false;
       dog('当前执行');
     }
+    // TODO: 感觉这里的判定有问题呀。
     // 当当前是第一次执行，且执行已经有了 30% 的执行进度，那么直接切换隐藏当前的显示
     if (renderData.lastDrawImage.tag === lastTag) {
       if (dun) {
@@ -358,6 +373,9 @@ export class EventAction {
       renderData.lastDrawImage.tag = 'first-run'; // 重要：下次开头可能因误判直接隐藏 Canvas
       this.elementMeta.hideCanvas(); // 隐藏 canvas
     } else {
+      // 实际上初次执行 coasting ，肯定是这个状态。
+      // 如果是这个状态的话，那么就会在默认追加一个透明图层
+      // 追加了透明层，但是并没有更新执行状态，下一个渲染帧还会执行该方法，但是会走上面的那个分支
       if (dun) {
         dog.type = true;
         dog('当前显示的状态', renderData.lastDrawImage);
@@ -365,7 +383,7 @@ export class EventAction {
       // 当前不是第一次执行，或当前为首次执行且已经初见影像
       // 不能直接通过隐藏背景来让背景消失，这样会导致背景在视觉上的突变
       if (!renderData.currentDrawImage.tag.endsWith(lastTag)) {
-        renderData.toBeList.push(bbg.default.createTransparentTexture(lastTag));
+        renderData.toBeList.push(bbg.createTransparentTexture(lastTag));
         renderData.run(); // 开启执行渐变
         // 曾尝试在这里调用状态时强制让渐变归零，而这导致了下一个状态直接渲染了跳跃式背景，而导致页面突变
       }

@@ -6,7 +6,7 @@
  * @copyright 2026 ©️ Mr.MudBean
  * @since 2026-12-16 11:37
  * @version 2.0.0
- * @lastModified 2026-12-22 22:28
+ * @lastModified 2026-12-24 12:27
  */
 
 import { isString } from '@vvi/is';
@@ -15,7 +15,7 @@ import type { ElementMeta } from '../class-element-meta';
 import type { P } from '../class-performance';
 import type { RenderData } from '../class-render-data';
 import { dog } from '../utils/dog';
-import { extractUrl, createImageBySrc } from '../utils/tools';
+import { extractUrl } from '../utils/tools';
 import type { DrawImage } from './type';
 
 /**
@@ -26,6 +26,16 @@ export class BuildImage {
    * 当前渲染的图片地址
    */
   private currentSrc: string = '';
+
+  /**
+   * ## 图像
+   */
+  image: HTMLImageElement[] = [];
+  /**
+   * ## 当前渲染的项
+   */
+  currentIndex: number = 0;
+
   /**
    *
    */
@@ -60,7 +70,7 @@ export class BuildImage {
   /**
    * ## 加载
    */
-  load(): Promise<DrawImage> {
+  load(): Promise<DrawImage | null> {
     /**
      * ## 加载图像
      *
@@ -82,49 +92,46 @@ export class BuildImage {
     const { backgroundInfo, isDark } = renderData;
     const { styleWidth, styleHeight } = backgroundInfo;
     const newImageSource = this.parse();
-    if (!newImageSource) return Promise.reject();
+    if (!newImageSource) return Promise.resolve(null);
     options.imageKind = 'image'; // 设置新的状态
     if (dun) {
       dog('当前获取的图像资源为', newImageSource);
     }
 
     return new Promise((resolve, reject) => {
-      // 虚假来源意味着没有背景。
-      if (!newImageSource) {
-        if (dun) {
-          dog('没有原始图像，尝试使用渐变');
-        }
-        reject();
-        if (dun) {
-          dog.type = true;
-          this.p.tag('设置图像');
-        }
-        return;
-      }
-      // 从新图像加载纹理。
-      const image = createImageBySrc(newImageSource, styleWidth, styleHeight);
+      // 从新图像加载纹理（crossOrigin 在 img.src 之前设置，确保对本次加载生效）。
       // 当图像源是数据 URI 时禁用 CORS。
-      // TODO
-      image.crossOrigin = options.crossOrigin;
+      const index = (this.currentIndex = this.currentIndex === 0 ? 1 : 0);
+      const image =
+        this.image[index] ??
+        (this.image[index] = new Image(styleWidth, styleHeight));
+      image.onload = null;
+      image.onerror = null;
+      image.width = styleWidth;
+      image.height = styleHeight;
+      if (options.crossOrigin) image.crossOrigin = options.crossOrigin;
+      image.src = newImageSource;
+
       // 倘若图片资源未更改，则无需从新下载（但需要有值前提下）
       // 图片资源未更改，但是尺寸发生变化时亦会触发该方法
       renderData.imageSource = this.currentSrc = image.src;
 
-      this.renderData.currentImage = image;
       //  图像资源如果存在则直接加载执行
       if (image.complete) {
-        this.loaded(resolve, reject);
+        this.loaded(image, resolve);
       } else {
         image.onload = () => {
-          if (this.renderData.currentImage.src !== this.currentSrc) {
+          if (this.image[this.currentIndex].src !== this.currentSrc) {
+            // 资源已更新（下载的慢了，已经更新为最新的图片源）
             reject();
             return;
           }
           if (image.naturalWidth === 0 || image.naturalHeight === 0) {
+            // 图片下载失败，下载的资源没有尺寸，无法正确渲染
             if (dun) {
               dog('下载图片失败');
             }
-            reject();
+            resolve(null);
             return;
           }
           const nest: DrawImage = {
@@ -142,7 +149,13 @@ export class BuildImage {
             dog('下载图像错误');
             dog.type = true;
           }
-          reject();
+          if (this.image[this.currentIndex].src !== this.currentSrc) {
+            // 资源已更新（下载的慢了，已经更新为最新的图片源）
+            reject();
+            return;
+          } else {
+            resolve(null);
+          }
         };
       }
 
@@ -154,20 +167,18 @@ export class BuildImage {
 
   /**
    * ## 图片下载
+   * @param image - 图像资源
    * @param resolve - 顺利执行（实际并不关心该状态）
-   * @param reject - 拒绝后执行（关系到执行下一个状态）
    */
-  private loaded(resolve: (value: DrawImage) => void, reject: () => void) {
-    const image = this.renderData.currentImage;
-    if (!image) {
-      reject();
-      return;
-    }
+  private loaded(
+    image: HTMLImageElement,
+    resolve: (value: DrawImage | null) => void,
+  ) {
     if (image.naturalWidth === 0 || image.naturalHeight === 0) {
       if (dun) {
         dog('下载图片失败');
       }
-      reject();
+      resolve(null);
       return;
     }
     const nest: DrawImage = {
@@ -219,5 +230,18 @@ export class BuildImage {
     // if (dun) {
     //   dog.type = true;
     // }
+  }
+  /**
+   * 注销
+   */
+  destroy() {
+    this.image.forEach(e => {
+      if (e) {
+        e.remove();
+        e.onload = null;
+        e.onerror = null;
+      }
+    });
+    this.image.length = 0;
   }
 }

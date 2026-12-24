@@ -6,7 +6,7 @@
  * @copyright 2026 ©️ Mr.MudBean
  * @since 2026-12-16 20:34
  * @version 2.0.0
- * @lastModified 2026-12-22 20:36
+ * @lastModified 2026-12-24 12:58
  */
 
 import { isArray, isNull } from '@vvi/is';
@@ -17,7 +17,6 @@ import type { RenderData } from '../class-render-data';
 
 import { dog } from '../utils/dog';
 import { isNoneBackGroundColor } from '../utils/tools';
-import { createCanvasByColor } from './offscreen-canvas';
 import type { DrawImage } from './type';
 
 /**
@@ -27,7 +26,11 @@ export class BuildBackgroundColor {
   /**
    * ## 离屏渲染的值
    */
-  // private c1: HTMLCanvasElement;
+  private readonly c1: HTMLCanvasElement[] = [];
+  /**
+   * ## 当前的下标
+   */
+  private currentIndex: 0 | 1 = 0;
   /**
    *
    */
@@ -89,7 +92,7 @@ export class BuildBackgroundColor {
     }
     const { backgroundInfo } = renderData;
     const drawColor = this.parse();
-    const canvas = createCanvasByColor(drawColor, backgroundInfo);
+    const canvas = this.createResource(drawColor);
     this.options.imageKind = 'background-color';
     if (isNull(canvas)) {
       // 如果没有构建 canvas ，直接设置为透明
@@ -108,5 +111,43 @@ export class BuildBackgroundColor {
     }
     // renderData.run(); // 执行渐变
     return nestDrawImage;
+  }
+
+  /**
+   * ## 构建图像资源
+   *
+   * @param color  - 将要构建的色值
+   */
+  createResource(color: string): null | HTMLCanvasElement {
+    const { pixelWidth, pixelHeight } = this.renderData.backgroundInfo;
+    const index = (this.currentIndex = this.currentIndex === 0 ? 1 : 0);
+    const canvas =
+      this.c1[index] ?? (this.c1[index] = document.createElement('canvas'));
+    const ctx = canvas.getContext('2d');
+    if (isNull(ctx)) return null;
+
+    canvas.width = pixelWidth;
+    canvas.height = pixelHeight;
+
+    ctx.clearRect(0, 0, pixelWidth, pixelHeight);
+    ctx.beginPath();
+    ctx.fillStyle = color;
+    ctx.fillRect(0, 0, pixelWidth, pixelHeight);
+    ctx.fill();
+    return canvas;
+  }
+
+  /**
+   * ## 注销
+   */
+  destroy() {
+    this.c1.forEach(e => {
+      if (e) {
+        e?.remove();
+        e.width = e.height = 0;
+      }
+    });
+    this.c1.length = 0;
+    this.currentIndex = 0;
   }
 }

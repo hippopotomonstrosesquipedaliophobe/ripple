@@ -6,7 +6,7 @@
  * @copyright 2026 ©️ Mr.MudBean
  * @since 2026-07-09 16:53
  * @version 1.0.0
- * @lastModified 2026-12-22 07:28
+ * @lastModified 2026-12-24 16:08
  */
 
 import { Ripples } from '../class-ripple';

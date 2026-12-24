@@ -6,7 +6,7 @@
  * @copyright 2026 ©️ Mr.MudBean
  * @since 2026-12-16 20:13
  * @version 2.0.0
- * @lastModified 2026-12-22 22:02
+ * @lastModified 2026-12-24 12:56
  */
 
 import { isArray, isNull } from '@vvi/is';
@@ -25,8 +25,11 @@ export class BuildLinearGradient {
   /**
    * ## 离屏 canvas
    */
-  c1: HTMLCanvasElement | null = null;
-
+  private readonly c1: HTMLCanvasElement[] = [];
+  /**
+   * ## 当前的下标
+   */
+  private currentIndex: 0 | 1 = 0;
   /**
    *
    */
@@ -92,34 +95,25 @@ export class BuildLinearGradient {
     }
     this.options.imageKind = 'linear-gradient';
     const colorList = this.parse();
-    if (!this.c1) {
-      this.c1 = document.createElement('canvas');
-    }
-    const { c1 } = this;
-    const ctx = c1.getContext('2d');
-    if (isNull(ctx))
-      return {
-        resource: c1,
-        kind: 'linear-gradient',
-        tag: this.crateLinearTag(colorList),
-        isDark: isDark,
-        ...backgroundInfo,
-      };
+    const index = (this.currentIndex = this.currentIndex === 0 ? 1 : 0);
+    const canvas =
+      this.c1[index] ?? (this.c1[index] = document.createElement('canvas'));
 
-    c1.width = pixelWidth;
-    c1.height = pixelHeight;
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const ctx = canvas.getContext('2d');
+    if (isNull(ctx)) return undefined;
+    if (canvas.width !== pixelWidth) canvas.width = pixelWidth;
+    if (canvas.height !== pixelHeight) canvas.height = pixelHeight;
     ctx.fillStyle = '#ffffff';
-    ctx.fillRect(0, 0, styleWidth, styleHeight);
-    const gradient = ctx.createLinearGradient(0, 0, 0, styleHeight);
+    ctx.fillRect(0, 0, pixelWidth, pixelHeight);
+    const gradient = ctx.createLinearGradient(0, 0, 0, pixelHeight);
     colorList.forEach((e, i) => {
       gradient.addColorStop(i / (colorList.length - 1), e);
     });
     ctx.fillStyle = gradient;
-    ctx.fillRect(0, 0, styleWidth, styleHeight);
+    ctx.fillRect(0, 0, pixelWidth, pixelHeight);
 
     return {
-      resource: c1,
+      resource: canvas,
       kind: 'linear-gradient',
       tag: this.crateLinearTag(colorList),
       isDark: isDark,
@@ -137,6 +131,12 @@ export class BuildLinearGradient {
    * ## 注销
    */
   destroy() {
-    this.c1 = null;
+    this.c1.forEach(e => {
+      if (e) {
+        e.remove();
+        e.width = e.height = 0;
+      }
+    });
+    this.c1.length = 0;
   }
 }

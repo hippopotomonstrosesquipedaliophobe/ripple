@@ -49,15 +49,15 @@ export class RippleGl {
    * ## [着色器](https://developer.mozilla.org/zh-CN/docs/Web/API/WebGLProgram)
    *
    *  该值于初始化着色器时初始化  */
-  dropProgram: Program;
+  dropProgram!: Program;
 
   /**  更新流  */
-  updateProgram: Program;
+  updateProgram!: Program;
 
   /**  纹理  */
   textures: Textures = [];
   /**  背景纹理  */
-  backgroundTexture: WebGLTexture;
+  backgroundTexture!: WebGLTexture;
   /**  纹理数据（由 createRippleTargets 赋值） */
   textureDelta!: Float32Array<ArrayBuffer>;
   /** 帧缓冲区  */
@@ -71,6 +71,13 @@ export class RippleGl {
 
   /** 是否已经完成了注销 */
   disposed: boolean = false;
+
+  /** WebGL 上下文是否已丢失（丢失期间不执行任何 GL 调用） */
+  contextLost: boolean = false;
+
+  /** 上下文事件回调（保存在字段上以便 destroy 时精确移除） */
+  private readonly contextLostHandler: (event: Event) => void;
+  private readonly contextRestoredHandler: () => void;
 
   /**
    * 当前波纹纹理 / FBO 在 GPU 上真实分配的分辨率。
@@ -97,14 +104,38 @@ export class RippleGl {
     private readonly p: P,
   ) {
     const gl = (this.gl = this.element.gl);
+    if (dun) {
+      this.p.tag();
+    }
+    this.contextLostHandler = this.onContextLost.bind(this);
+    this.contextRestoredHandler = this.onContextRestored.bind(this);
+    this.element.canvas.addEventListener(
+      'webglcontextlost',
+      this.contextLostHandler,
+    );
+    this.element.canvas.addEventListener(
+      'webglcontextrestored',
+      this.contextRestoredHandler,
+    );
+    this.initializeGpuResources();
+    if (dun) {
+      this.p.tag('webGL 初始化');
+    }
+  }
+
+  /**
+   * ## 初始化 / 重建全部 GPU 资源
+   *
+   * 构造函数与 `webglcontextrestored` 共用：上下文丢失后旧句柄全部失效，
+   * 必须按同样顺序重建 FBO、纹理、program、buffer、GL 状态并重新绑定背景图。
+   */
+  private initializeGpuResources() {
+    const gl = this.gl;
     const { resolution } = this.options;
     const { config } = this.element;
     const { backgroundInfo } = this.renderData;
     const { pixelWidth, pixelHeight } = backgroundInfo;
-    if (dun) {
-      this.p.tag();
-    }
-    /** 这里使用的是 `pixelWidth , pixelHeight` ，因为初始 viewport 对应默认的帧缓冲，也就是 canvas。真正创建波纹资源在 `initGLEnvironment` */
+    /** 这里使用的是 `pixelWidth , pixelHeight` ，因为初始 viewport 对应默认的帧缓冲，也就是 canvas。真正创建波纹资源在 `createRippleTargets` */
     gl.viewport(0, 0, pixelWidth, pixelHeight);
     /// 加载扩展
     config.extensions.forEach(currentName => gl.getExtension(currentName));
@@ -163,8 +194,40 @@ export class RippleGl {
     // 设置颜色的混合方式
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
     this.bindImage();
+  }
+
+  /**
+   * ## 上下文丢失
+   *
+   * 必须调用 `preventDefault()`，否则浏览器不会尝试恢复上下文。
+   * 丢失期间所有 GPU 句柄失效，不执行任何 GL 操作。
+   */
+  private onContextLost(event: Event) {
+    event.preventDefault();
+    this.contextLost = true;
     if (dun) {
-      this.p.tag('webGL 初始化');
+      dog.warn('WebGL 上下文丢失，等待恢复');
+    }
+  }
+
+  /**
+   * ## 上下文恢复
+   *
+   * 重新创建全部 GPU 资源并绑定当前背景纹理；
+   * JS 侧的 renderProgram.uniforms 缓存会在下一次 computeTextureBoundaries 中重建，
+   * 由 EventAction 检测到恢复后标脏触发。
+   */
+  private onContextRestored() {
+    if (this.disposed) return;
+    this.contextLost = false;
+    /** 旧 GPU 句柄已随上下文失效，清空引用避免对失效对象调用 delete */
+    this.shaderList = [];
+    this.textures = [];
+    this.framebuffers = [];
+    this.activeResolution = 0;
+    this.initializeGpuResources();
+    if (dun) {
+      dog.warn('WebGL 上下文已恢复，GPU 资源重建完成');
     }
   }
 
@@ -504,7 +567,8 @@ export class RippleGl {
    * 按 `options.resolution` 重设，无需在这里处理。（这个过程发生在同一个 task 里同步重建好 GPU 资源。等下一帧 rAF 跑起来，值和资源已经是最新的了）
    */
   resolutionChange() {
-    if (this.disposed) return;
+    if (this.disposed || this.contextLost) return;
+    // 丢失期间不操作失效的 GPU 对象；恢复时 initializeGpuResources 会读取当前 options.resolution 重建
     /** 读取校验后的值：set() 传入的非法值会被 RippleParam 的 setter 拒绝 */
     const nextResolution = this.options.resolution;
     /** 与 GPU 上实际分配的尺寸一致时不做无谓重建 */
@@ -541,6 +605,14 @@ export class RippleGl {
   destroy() {
     if (this.disposed || !this.gl) return;
     const { gl } = this;
+    this.element.canvas.removeEventListener(
+      'webglcontextlost',
+      this.contextLostHandler,
+    );
+    this.element.canvas.removeEventListener(
+      'webglcontextrestored',
+      this.contextRestoredHandler,
+    );
     gl.useProgram(null);
     gl.bindBuffer(gl.ARRAY_BUFFER, null);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);

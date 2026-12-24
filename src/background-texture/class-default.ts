@@ -6,50 +6,39 @@
  * @copyright 2026 ©️ Mr.MudBean
  * @since 2026-12-16 14:35
  * @version 2.0.0
- * @lastModified 2026-12-22 20:14
+ * @lastModified 2026-12-24 23:01
  */
 
 import { isNull } from '@vvi/is';
 import { getRandomString } from '@vvi/utils';
-import type { DataWithParameters } from '../class-data-with-param';
 import type { P } from '../class-performance';
 import type { RenderData } from '../class-render-data';
 import { dog } from '../utils/dog';
 import { CircleData } from './class-circle-data';
-import {
-  createCanvasByColor,
-  type CirclePatternCanvasParams,
-} from './offscreen-canvas';
 import type { DrawImage } from './type';
 
 /**
  * ## 构建默认的背景图像
  */
 export class BuildDefault {
-  /**
-   * ## 默认加载的首个背景色
-   */
-  private get defaultColor(): string {
-    return this.options.loadingBackgroundColor[Number(this.renderData.isDark)];
-  }
   /** 构建默认的使用的数据 */
   private circleData: CircleData;
 
   /** 构建的辅助离屏 canvas 1 */
   private c1: HTMLCanvasElement;
   /** 构建的辅助离屏 canvas 2 */
-  private c2: HTMLCanvasElement;
+  private readonly c2: HTMLCanvasElement[] = [];
+  /** 当前使用的离屏渲染值  */
+  private c2i: 0 | 1 = 0;
   /**
    *
    */
   constructor(
-    private options: DataWithParameters,
     private renderData: RenderData,
     private p: P,
   ) {
     this.circleData = new CircleData(this.renderData, this.p);
     this.c1 = document.createElement('canvas');
-    this.c2 = document.createElement('canvas');
   }
 
   /**
@@ -85,7 +74,7 @@ export class BuildDefault {
     }
     //   当前渲染的纹理（下一个）
     const nestDrawImage: DrawImage = {
-      resource: this.createCanvasElement(),
+      resource: this.createCirclePatternCanvas(),
       kind: 'default',
       tag,
       isDark: this.renderData.isDark,
@@ -99,65 +88,19 @@ export class BuildDefault {
   }
 
   /**
-   * 虽然叫构建透明纹理，但是个 `setTransparentTexture` 没有任何关系
-   * @param tag 标签
-   */
-  createTransparentTexture(tag: string = ''): DrawImage {
-    const { backgroundInfo, isDark } = this.renderData;
-    return {
-      resource:
-        createCanvasByColor(
-          this.defaultColor,
-          this.renderData.backgroundInfo,
-        ) ?? this.createCanvasElement(),
-      kind: 'background-color',
-      tag,
-      isDark,
-      ...backgroundInfo,
-    };
-  }
-
-  /**
-   * ## 通过尺寸创建一个默认图
-   *
-   * 默认图像是含 {@linkplain createDefault()} 构建的 48 像素拼图
-   *
-   * **由于历史原因**： 该方法名携带了 `BySize` ，但是移除了尺寸参数
-   */
-  private createCanvasElement() {
-    const { renderData, circleData } = this;
-    const { backgroundInfo, dpr } = renderData;
-    const { pixelWidth, pixelHeight } = backgroundInfo;
-    if (dun) {
-      dog.type = false;
-      dog(
-        '本次构建的宽度为：',
-        pixelWidth,
-        '高度为',
-        pixelHeight,
-        '分辨率为',
-        dpr,
-      );
-    }
-    this.createCirclePatternCanvas({
-      image: circleData.image,
-      diameter: circleData.diameter,
-      pixelWidth,
-      pixelHeight,
-    });
-    return this.c2;
-  }
-
-  /**
    * ## 生成圆点平铺画布
    *
    * 先把圆点像素图铺到一块直径为 `diameter` 的小画布，
    * 再用 `createPattern` 以 repeat 方式铺满整块物理尺寸画布。
    * 无法取得任一 2d 上下文时返回小画布（保持旧行为）。
    */
-  private createCirclePatternCanvas(params: CirclePatternCanvasParams) {
-    const { image, diameter, pixelWidth, pixelHeight } = params;
-    const { c1, c2 } = this;
+  createCirclePatternCanvas() {
+    const { image, diameter } = this.circleData;
+    const { pixelWidth, pixelHeight } = this.renderData.backgroundInfo;
+    const c2i = (this.c2i = this.c2i === 0 ? 1 : 0);
+    const c2 =
+      this.c2[c2i] ?? (this.c2[c2i] = document.createElement('canvas'));
+    const { c1 } = this;
     const ctx = c1.getContext('2d');
     const ctxR = c2.getContext('2d');
     if (isNull(ctx) || isNull(ctxR)) return c1;
@@ -179,7 +122,23 @@ export class BuildDefault {
       ctxR.fillRect(0, 0, pixelWidth, pixelHeight);
     }
     ctxR.globalCompositeOperation = 'source-over';
+    if (dun) {
+      dog.type = false;
+      dog('构建一个默认纹理');
+    }
+
+    return c2;
   }
+
+  /**
+   * ## 分帧加载
+   */
+  rAFLoad() {}
+
+  /**
+   * ## 取消闲时加载
+   */
+  cancelIdleLoad() {}
 
   /**
    * ## dpr 变化：重建圆点纹理数据（diameter / ImageData 依赖于 dpr）
@@ -192,8 +151,18 @@ export class BuildDefault {
    * ## 注销
    */
   destroy() {
-    this.c1 = null as any;
-    this.c2 = null as any;
+    if (this.c1) {
+      this.c1?.remove();
+      this.c1.width = this.c1.height = 0;
+      this.c1 = null as any;
+    }
+    if (this.c2) {
+      this.c2.forEach(e => {
+        e?.remove();
+        e.width = e.height = 0;
+      });
+      this.c2.length = 0;
+    }
     this.circleData = null as any;
   }
 }

@@ -6,7 +6,7 @@
  * @copyright 2026 ©️ MrMudBean
  * @since 2026-01-22 14:17
  * @version 2.0.0-alpha.0
- * @lastModified 2026-12-22 22:02
+ * @lastModified 2026-12-24 21:52
  */
 
 import { isEmptyArray, isString } from '@vvi/is';
@@ -26,17 +26,23 @@ import type { DrawImage } from './type';
  * ## 构建背景
  * 触发构建：
  *
- * - 通过 {@link setImage()}   方法重新尝试加载图片
+ * - 通过 {@link image.load()}   方法重新尝试加载图片
  *    - 父级尺寸发生变化时
  *    - 用户设定级别 `imgUrl` 发生变化时（在协调类中订阅）
  *    - 初始化 GL 数据时
- * - 通过 {@link setTransparentTexture()} 方法加载默认背景
+ * - 通过 {@link default.load()} 方法加载默认背景
  *    - 加载背景色有误时
  *    - 执行渐变后（绘制进度超过 1000 ）检验无下一个背景时
  *    - 用户设置级别 `darkMode` 发生变化时（订阅消息时）
  *
  */
 export class BuildBackgroundTexture {
+  /**
+   * ## 默认加载的首个背景色
+   */
+  private get defaultColor(): string {
+    return this.options.loadingBackgroundColor[Number(this.renderData.isDark)];
+  }
   /**
    * ## 默认
    */
@@ -54,6 +60,9 @@ export class BuildBackgroundTexture {
    */
   image: BuildImage;
 
+  /** 当前正在分帧加载 */
+  loading: boolean = false;
+
   /**
    * ## 背景构建
    * @param options - 用户设定参数
@@ -69,7 +78,8 @@ export class BuildBackgroundTexture {
     if (dun) {
       this.p.tag();
     }
-    this.default = new BuildDefault(this.options, this.renderData, this.p);
+    this.loadRAFDefault = this.loadRAFDefault.bind(this);
+    this.default = new BuildDefault(this.renderData, this.p);
     this.color = new BuildBackgroundColor(
       this.options,
       this.renderData,
@@ -96,7 +106,7 @@ export class BuildBackgroundTexture {
      * ~让第一张背景渲染不那么突兀~
      */
     renderData.currentDrawImage = renderData.lastDrawImage =
-      this.default.createTransparentTexture('first-run');
+      this.createTransparentTexture('first-run');
     this.load(); //  设置背景初始化完成后根据实际情况添加设定纹理
     if (dun) {
       this.p.tag('初始化构建背景纹理图');
@@ -108,19 +118,16 @@ export class BuildBackgroundTexture {
    * 不保证能及时响应到当前帧，且会判定完整的
    */
   async load() {
-    let image: DrawImage | undefined;
-    /// 如果不是图像，则使用其他逻辑。因是图像时可能出现加载问题，所以也同样需要
-    const _ = (): DrawImage =>
-      (this.gradient.is() && this.gradient.load()) ||
-      (this.color.is() && this.color.load()) ||
-      this.default.load();
     try {
-      image = (this.image.is() && (await this.image.load())) || _();
+      this.loadEnd(
+        (this.image.is() && (await this.image.load())) ||
+          (this.gradient.is() && this.gradient.load()) ||
+          (this.color.is() && this.color.load()) ||
+          this.default.load(),
+      );
     } catch {
       // 没有要执行的事件
-      image = _();
     }
-    this.loadEnd(image);
   }
 
   /**
@@ -147,8 +154,49 @@ export class BuildBackgroundTexture {
    * ## 加载默认的背景
    */
   loadDefault() {
-    this.loadEnd(this.default.load());
+    const { renderData } = this;
+    const { spareDefaultDrawImage } = renderData;
+
+    window.cancelIdleCallback(renderData.rAFDefaultId);
+
+    if (spareDefaultDrawImage) {
+      this.loadEnd(spareDefaultDrawImage);
+    } else {
+      this.loadEnd(this.default.load());
+    }
+
+    renderData.spareDefaultDrawImage = null;
+    renderData.rAFDefaultId = 0;
   }
+
+  /**
+   * ## 加载一个闲时默认背景图像
+   */
+  loadRAFDefault(timestamp?: number) {
+    const { renderData } = this;
+    if (dun) {
+      this.p.tag();
+    }
+    if (!timestamp) {
+      /// 上一个还未完成，当前又要请求申请新的备用默认背景
+      if (this.loading) return this.p.tag('加载分帧默认动画（被拒绝）');
+      this.loading = true;
+    }
+    this.default.rAFLoad();
+    if (renderData.spareDefaultDrawImage) {
+      this.loading = false;
+      this.p.tag('加载分帧默认动画（完成）');
+      return;
+    }
+    this.p.tag('加载分帧默认动画（继续）');
+    /// 有值则说明已经加载过
+    // if (renderData.rAFDefaultId || renderData.spareDefaultDrawImage) {
+    //   return;
+    // }
+    // console.log(timestamp);
+    renderData.rAFDefaultId = window.requestAnimationFrame(this.loadRAFDefault);
+  }
+
   /**
    * ## 简单判定当前的模式
    */
@@ -159,6 +207,26 @@ export class BuildBackgroundTexture {
       (this.color.is() && 'background-color') ||
       'default'
     );
+  }
+
+  /**
+   * ## 加载透明纹理
+   *
+   * 该方法仅用于初始化加载默认背景或重暂停恢复时加载默认的背景。
+   *
+   * @param tag 标签
+   */
+  createTransparentTexture(tag: string = ''): DrawImage {
+    const { backgroundInfo, isDark } = this.renderData;
+    return {
+      resource:
+        this.color.createResource(this.defaultColor) ??
+        this.default.createCirclePatternCanvas(),
+      kind: 'background-color',
+      tag,
+      isDark,
+      ...backgroundInfo,
+    };
   }
 
   /**
@@ -234,7 +302,9 @@ export class BuildBackgroundTexture {
    * ## 注销
    */
   destroy() {
+    this.image.destroy();
     this.gradient.destroy();
+    this.color.destroy();
     this.default.destroy();
   }
 }

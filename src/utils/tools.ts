@@ -6,7 +6,7 @@
  * @copyright 2026 ©️ MrMudBean
  * @since 2024-12-07 01:36
  * @version 2.0.0-alpha.0
- * @lastModified 2026-07-18 18:21
+ * @lastModified 2026-12-24 09:22
  */
 
 import { isNull, isUndefined } from '@vvi/is';
@@ -39,20 +39,6 @@ export function isNoneBackGroundColor(color: string): boolean {
  */
 export function isNoneBackgroundImage(src: string): boolean {
   return src === 'none' || src === '';
-}
-
-/**
- *  根据给出的 src 获取一个 img 对象
- * @param src
- * @param width
- * @param height
- */
-export function createImageBySrc(src: string, width: number, height: number) {
-  const img = new Image(width, height);
-  img.width = width;
-  img.height = height;
-  img.src = src;
-  return img;
 }
 
 /**

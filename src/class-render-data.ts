@@ -6,7 +6,7 @@
  * @copyright 2026 ©️ MrMudBean
  * @since 2026-01-22 02:56
  * @version 2.0.0-alpha.0
- * @lastModified 2026-12-22 22:32
+ * @lastModified 2026-12-24 21:36
  */
 
 import { isNumber } from '@vvi/is';
@@ -79,8 +79,12 @@ export class RenderData {
   /**  渲染 id  */
   animationFrameId: number = 0;
 
+  /** 分帧加载备用背景图 id */
+  rAFDefaultId: number = 0;
+
   /**  绘制进度 (千分制)*/
   private drawProgress: number = 0;
+
   /**  是否处于绘制过渡状态  */
   isTransitioning: boolean = false;
 
@@ -155,9 +159,9 @@ export class RenderData {
   currentDrawImage!: DrawImage;
 
   /**
-   * ## 当前图片数据（方便注销）
+   * ## 备用的的默认图像
    */
-  currentImage!: HTMLImageElement;
+  spareDefaultDrawImage: DrawImage | null = null;
   /**
    * ## 辅助离屏画布（双缓冲）
    *
@@ -165,7 +169,7 @@ export class RenderData {
    * 写入块每帧被清空重画，旧图从另一块读取，避免 lastDrawImage 与写入目标指向同一块
    * 而读到被清空的画布（别名），这正是尺寸变化时页面空白的根因。
    */
-  offscreenCanvas: [HTMLCanvasElement, HTMLCanvasElement];
+  offscreenCanvas: HTMLCanvasElement[] = [];
   /** 当前作为写入目标的离屏画布索引（0 或 1） */
   offscreenIndex: 0 | 1 = 0;
 
@@ -174,11 +178,6 @@ export class RenderData {
    */
   constructor(private p: P) {
     this._dpr = this.getCurrentDpr(); // 初始化设备像素比
-    /// 伪初始化，单纯的让气质不为空（当前，这里有性能/内存损耗，忽略不计）
-    this.offscreenCanvas = [
-      document.createElement('canvas'),
-      document.createElement('canvas'),
-    ];
   }
 
   /**
@@ -253,15 +252,16 @@ export class RenderData {
 
   /**  销毁  */
   destroy() {
-    if (this.animationFrameId)
+    if (this.animationFrameId) {
       window.cancelAnimationFrame(this.animationFrameId);
+    }
+    if (this.rAFDefaultId) {
+      window.cancelAnimationFrame(this.rAFDefaultId);
+    }
     this.currentDrawImage = null as any;
     this.lastDrawImage = null as any;
-    if (this.currentImage) {
-      this.currentImage.remove();
-      this.currentImage = null as any;
-    }
-    this.toBeList.length = 0;
+    this.spareDefaultDrawImage = null;
+    if (this.toBeList?.length) this.toBeList.length = 0;
     this.offscreenCanvas = null as any;
     this.offscreenIndex = 0;
   }
