@@ -6,10 +6,10 @@
  * @copyright 2026 ©️ MrMudBean
  * @since 2026-01-22 14:17
  * @version 2.0.0-alpha.0
- * @lastModified 2026-12-24 21:52
+ * @lastModified 2026-12-25 12:16
  */
 
-import { isEmptyArray, isString } from '@vvi/is';
+import { isString } from '@vvi/is';
 import type { DataWithParameters } from '../class-data-with-param';
 import type { ElementMeta } from '../class-element-meta';
 import type { P } from '../class-performance';
@@ -119,7 +119,7 @@ export class BuildBackgroundTexture {
    */
   async load() {
     try {
-      this.loadEnd(
+      this.renderData.nestImage(
         (this.image.is() && (await this.image.load())) ||
           (this.gradient.is() && this.gradient.load()) ||
           (this.color.is() && this.color.load()) ||
@@ -131,42 +131,19 @@ export class BuildBackgroundTexture {
   }
 
   /**
-   * ## 加载结束
-   */
-  loadEnd(image: DrawImage) {
-    const { renderData } = this;
-    const { toBeList: l } = renderData;
-    if (dun) {
-      this.p.tag();
-    }
-    // if (renderData.lastDrawImage != renderData.currentDrawImage) {
-    //   renderData.lastDrawImage = renderData.currentDrawImage;
-    // }
-    // renderData.currentDrawImage = image; /// 这里不应当为当前渲染的项做抉择
-    l.length = renderData.isTransitioning && !isEmptyArray(l) ? 1 : 0;
-    l.push(image);
-    renderData.run(); // 开启渐变
-    if (dun) {
-      this.p.tag('加载结束');
-    }
-  }
-  /**
    * ## 加载默认的背景
    */
   loadDefault() {
     const { renderData } = this;
     const { spareDefaultDrawImage } = renderData;
 
-    window.cancelIdleCallback(renderData.rAFDefaultId);
-
     if (spareDefaultDrawImage) {
-      this.loadEnd(spareDefaultDrawImage);
+      renderData.nestImage(spareDefaultDrawImage);
     } else {
-      this.loadEnd(this.default.load());
+      renderData.nestImage(this.default.load());
     }
-
-    renderData.spareDefaultDrawImage = null;
-    renderData.rAFDefaultId = 0;
+    this.loading = false;
+    this.default.cancelIdleLoad();
   }
 
   /**
@@ -189,11 +166,6 @@ export class BuildBackgroundTexture {
       return;
     }
     this.p.tag('加载分帧默认动画（继续）');
-    /// 有值则说明已经加载过
-    // if (renderData.rAFDefaultId || renderData.spareDefaultDrawImage) {
-    //   return;
-    // }
-    // console.log(timestamp);
     renderData.rAFDefaultId = window.requestAnimationFrame(this.loadRAFDefault);
   }
 

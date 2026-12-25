@@ -6,10 +6,10 @@
  * @copyright 2026 ©️ MrMudBean
  * @since 2026-01-22 02:56
  * @version 2.0.0-alpha.0
- * @lastModified 2026-12-24 21:36
+ * @lastModified 2026-12-25 09:54
  */
 
-import { isNumber } from '@vvi/is';
+import { isEmptyArray, isNumber } from '@vvi/is';
 import { createBezier } from '@vvi/utils';
 import { type BackgroundInfo, type DrawImage } from './background-texture/type';
 import type { P } from './class-performance';
@@ -18,6 +18,7 @@ import {
   defaultBackgroundInfo,
   defaultTextureBoundarySource,
   drawProgressStep,
+  firstDrawProgressStep,
   MaxDpr,
   MinDpr,
 } from './utils/data-default';
@@ -203,7 +204,7 @@ export class RenderData {
   /** 进度增加 */
   dPAdd() {
     const { firstRun } = this;
-    this.drawProgress += firstRun ? drawProgressStep / 1.5 : drawProgressStep;
+    this.drawProgress += firstRun ? firstDrawProgressStep : drawProgressStep;
   }
 
   /** 是否结束 */
@@ -237,6 +238,26 @@ export class RenderData {
       pixelHeight: Math.floor(height * this.dpr),
       dpr: this.dpr,
     };
+  }
+
+  /**
+   * ## 加载结束
+   */
+  nestImage(image: DrawImage) {
+    const { toBeList: l } = this;
+    if (dun) {
+      this.p.tag();
+    }
+    // if (renderData.lastDrawImage != renderData.currentDrawImage) {
+    //   renderData.lastDrawImage = renderData.currentDrawImage;
+    // }
+    // renderData.currentDrawImage = image; /// 这里不应当为当前渲染的项做抉择
+    l.length = this.isTransitioning && !isEmptyArray(l) ? 1 : 0;
+    l.push(image);
+    this.run(); // 开启渐变
+    if (dun) {
+      this.p.tag('加载图像资源结束');
+    }
   }
 
   /**

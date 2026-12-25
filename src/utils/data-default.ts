@@ -8,7 +8,7 @@
  * @copyright 2026 ©️ MrMudBean
  * @since 2026-01-22 11:55
  * @version 2.0.0-alpha.0
- * @lastModified 2026-12-24 22:56
+ * @lastModified 2026-12-25 09:20
  */
 
 import type { BackgroundInfo } from '../background-texture/type';
@@ -74,9 +74,9 @@ export const defaultTextureBoundarySource: TextureBoundarySource = {
 };
 
 /** 动画执行快慢的节奏，值越大，执行越快。默认值 18 */
-export const drawProgressStep = 3;
+export const drawProgressStep = 6;
 /** 第一次加载时的步长 */
-export const firstDrawProgressStep = 8;
+export const firstDrawProgressStep = 3;
 
 /** 最低像素比值 */
 export const MinDpr = 1;

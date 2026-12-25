@@ -6,7 +6,7 @@
  * @copyright 2026 ©️ Mr.MudBean
  * @since 2026-12-12 15:06
  * @version 2.0.0
- * @lastModified 2026-12-24 22:54
+ * @lastModified 2026-12-25 09:53
  */
 
 export type State = 0 | 1 | 2 | 3;
