@@ -6,7 +6,7 @@
  * @copyright 2026 ©️ MrMudBean
  * @since 2026-01-26 01:24
  * @version 2.0.0-alpha.0
- * @lastModified 2026-12-21 17:00
+ * @lastModified 2026-12-25 13:21
  */
 
 import type { P } from './class-performance';
@@ -23,10 +23,10 @@ export class ElementEnvironment {
   gl: WebGLRenderingContext;
 
   /** ## webGL 扩展 */
-  readonly glExtensions: { [x: string]: any | null };
+  readonly glExtensions!: { [x: string]: any | null };
 
   /** 配置 */
-  readonly config: {
+  readonly config!: {
     type: number;
     linearSupport: boolean;
     extensions: string[];
@@ -41,35 +41,24 @@ export class ElementEnvironment {
     public readonly canvas: HTMLCanvasElement,
     private p: P,
   ) {
-    this.parentNode = canvas.parentElement ?? globalThis?.document?.body;
-    if (!this.parentNode) {
-      throw new Error('未捕获到 canvas 的父级节点元素');
-    }
     if (dun) {
       this.p.tag();
     }
+    this.initializeExtensions = this.initializeExtensions.bind(this);
+    this.initializeConfig = this.initializeConfig.bind(this);
+
+    this.parentNode = canvas.parentElement ?? globalThis?.document?.body;
+    canvas.width = canvas.height = 0;
+    if (!this.parentNode) {
+      throw new Error('未捕获到 canvas 的父级节点元素');
+    }
     const gl: WebGLRenderingContext | null = this.canvas.getContext('webgl');
+
     /**  浏览器不支持 WebGL  */
     if (!gl) {
       throw new Error('当前浏览器不支持 WebGL');
     }
     this.gl = gl;
-    this.glExtensions = this.initializeExtensions();
-    /**
-     *  如果不支持浮点扩展，我们可以提前退出
-     *  波纹状态保存连续、可正可负的数值
-     * - `r` - 通道保存高度
-     * - `g` - 通道保存速度
-     * - `b` - 通道保存衰减
-     * - `a` - 通道保存时间
-     */
-    if (this.glExtensions?.OES_texture_float)
-      this.config = this.initializeConfig();
-    else {
-      const msg = '初始化配置出现问题，当前环境不支持 WebGl 渲染';
-      if (dun) dog.error(msg);
-      throw new Error(msg);
-    }
     if (dun) {
       this.p.tag('初始化元素环境');
     }
@@ -78,7 +67,10 @@ export class ElementEnvironment {
    * ## 初始化 extensions  
    *
    */
-  private initializeExtensions() {
+  initializeExtensions() {
+    if (dun) {
+      this.p.tag();
+    }
     const result = Object.fromEntries(
       [
         'OES_texture_float',
@@ -92,9 +84,20 @@ export class ElementEnvironment {
         return previousValue;
       }, []),
     );
-
-    return result;
+    if (dun) {
+      this.p.tag('初始化 extensions');
+    }
+    // @ts-ignore
+    this.glExtensions = result;
   }
+  /**
+   *  如果不支持浮点扩展，我们可以提前退出
+   *  波纹状态保存连续、可正可负的数值
+   * - `r` - 通道保存高度
+   * - `g` - 通道保存速度
+   * - `b` - 通道保存衰减
+   * - `a` - 通道保存时间
+   */
   /**
    * ## 执行的配置数据
    * 该方法**并不总是能如期执行**：
@@ -102,11 +105,19 @@ export class ElementEnvironment {
    *
    *  创建一个 `32 x 32` 测试纹理和 Framebuffer ，检测 `FLOAT` 或 `HALE_FLOAT_OES` 是否能作为颜色附件
    */
-  private initializeConfig() {
+  initializeConfig() {
     /**  配置  */
     const configs = [];
     const { gl, glExtensions } = this;
-
+    if (dun) {
+      this.p.tag();
+    }
+    //// 如果不支持这里将抛出错误
+    if (!this.glExtensions?.OES_texture_float) {
+      const msg = '初始化配置出现问题，当前环境不支持 WebGl 渲染';
+      if (dun) dog.error(msg);
+      throw new Error(msg);
+    }
     configs.push(this.createConfig('float', gl.FLOAT, Float32Array));
     /**
      * 数组类型应该是 Uint16Array，但至少在 iOS 上会中断。在这种情况下，我们
@@ -182,7 +193,11 @@ export class ElementEnvironment {
     /** 检测资源的释放。否则每一次初始化都泄漏一点 */
     gl.deleteFramebuffer(framebuffer);
     gl.deleteTexture(texture);
-    return config;
+    // @ts-ignore （初始化，故意为之，避免该值后续被修改）
+    this.config = config;
+    if (dun) {
+      this.p.tag('初始化 config');
+    }
   }
 
   /**

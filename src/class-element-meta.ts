@@ -6,7 +6,7 @@
  * @copyright 2026 ©️ MrMudBean
  * @since 2026-01-21 21:32
  * @version 2.0.0-alpha.0
- * @lastModified 2026-12-22 21:55
+ * @lastModified 2026-12-26 11:57
  */
 
 import { setStyle } from '@vvi/browser';
@@ -27,9 +27,9 @@ import { isNoneBackGroundColor, isNoneBackgroundImage } from './utils/tools';
  */
 export class ElementMeta {
   /**  最原始的样式  */
-  originStyle: OriginStyle;
+  originStyle!: OriginStyle;
   /**  上一次使用的样式  */
-  lastUseStyle: OriginStyle;
+  lastUseStyle!: OriginStyle;
 
   /**
    * ## 当前的状态 （暗黑模式）
@@ -84,16 +84,16 @@ export class ElementMeta {
       this.p.tag();
     }
     this.mediaQueryChange = this.mediaQueryChange.bind(this); // 防走丢
-    this.elementScrollObserveCallback = this.elementScrollObserveCallback.bind(this);
+    this.elementScrollObserveCallback =
+      this.elementScrollObserveCallback.bind(this);
     this.windowResizeCallback = this.windowResizeCallback.bind(this);
     this.dprChangeCallback = this.dprChangeCallback.bind(this);
+    this.setCanvasStyle = this.setCanvasStyle.bind(this);
+    this.initializeObserve = this.initializeObserve.bind(this);
+
     this.setCurrentSize(); //  设置当前的尺寸
     this.mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
-    this.setCanvasStyle(); /// 设置 canvas 的样式
-    this.observerMediaQueryChange(); // 监听媒体查询（主题的更替）
-    // 想不明白为什么初始化之前还要放到 class-event-action 中
-    this.originStyle = this.lastUseStyle = this.getUsedAllStyles();
-    this.initializeObserve(); // 初始化监听父级元素的属性变换（尺寸、样式）
+
     if (dun) {
       this.p.tag('初始化元素元数据');
     }
@@ -143,7 +143,11 @@ export class ElementMeta {
   /**
    * ## 初始化尺寸变化监听
    */
-  private initializeObserve() {
+  initializeObserve() {
+    this.observerMediaQueryChange(); // 监听媒体查询（主题的更替）
+    // 想不明白为什么初始化之前还要放到 class-event-action 中
+    this.originStyle = this.lastUseStyle = this.getUsedAllStyles();
+
     // 建立快照初值：复用构造时已读的 originStyle，且在 showCanvas 写 DOM 之前读取
     this.refreshTextureBoundarySource(this.originStyle);
     this.refreshPointerRect();
@@ -456,7 +460,7 @@ export class ElementMeta {
   /**
    * ## 给 canvas 设置样式
    */
-  private setCanvasStyle() {
+  setCanvasStyle() {
     const { canvas } = this.element;
     this.setCanvasSize();
     // 给 canvas 元素赋值行内样式

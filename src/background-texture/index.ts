@@ -6,7 +6,7 @@
  * @copyright 2026 ©️ MrMudBean
  * @since 2026-01-22 14:17
  * @version 2.0.0-alpha.0
- * @lastModified 2026-12-25 12:16
+ * @lastModified 2026-12-25 21:51
  */
 
 import { isString } from '@vvi/is';
@@ -26,11 +26,11 @@ import type { DrawImage } from './type';
  * ## 构建背景
  * 触发构建：
  *
- * - 通过 {@link image.load()}   方法重新尝试加载图片
+ * - 重新尝试加载图片
  *    - 父级尺寸发生变化时
  *    - 用户设定级别 `imgUrl` 发生变化时（在协调类中订阅）
  *    - 初始化 GL 数据时
- * - 通过 {@link default.load()} 方法加载默认背景
+ * -  加载默认背景
  *    - 加载背景色有误时
  *    - 执行渐变后（绘制进度超过 1000 ）检验无下一个背景时
  *    - 用户设置级别 `darkMode` 发生变化时（订阅消息时）
@@ -79,6 +79,9 @@ export class BuildBackgroundTexture {
       this.p.tag();
     }
     this.loadRAFDefault = this.loadRAFDefault.bind(this);
+    this.initF = this.initF.bind(this);
+    this.load = this.load.bind(this);
+
     this.default = new BuildDefault(this.renderData, this.p);
     this.color = new BuildBackgroundColor(
       this.options,
@@ -100,6 +103,17 @@ export class BuildBackgroundTexture {
       this.renderData,
       this.p,
     );
+
+    if (dun) {
+      this.p.tag('初始化构建背景纹理图');
+    }
+  }
+
+  /**
+   * ## 初始化第一个背景
+   */
+  initF() {
+    const { renderData } = this;
     /**
      * ## 最后使用的渲染项
      * ~这里其实是第一次渲染的项，但由于该项是直接贴上去的，所以，现在要做一些修整。~
@@ -107,10 +121,6 @@ export class BuildBackgroundTexture {
      */
     renderData.currentDrawImage = renderData.lastDrawImage =
       this.createTransparentTexture('first-run');
-    this.load(); //  设置背景初始化完成后根据实际情况添加设定纹理
-    if (dun) {
-      this.p.tag('初始化构建背景纹理图');
-    }
   }
   /**
    * ## 加载

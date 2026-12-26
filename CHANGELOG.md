@@ -14,6 +14,11 @@
 - 修复了传入的 resolution 值的校验和通过校验后未更新片元和着色器的 bug
 - 修复了在代码中多次读取父级元素的属性或样式值导致可能触发的多次强制回流
 - 优化了性能，降低了执行耗时
+- 初始化改为分帧执行，降低首帧主线程阻塞；新增 `init()` / `syncBuild()` / `stepBuild()` 及销毁后重启能力
+- 新增 `ready` Promise：分帧初始化完成（或销毁）时结束等待；未就绪期间的 `set()` / `pause()` / `play()` 会自动排队并在订阅建立后生效，WebGL 与浮点纹理支持在构造时同步校验，`try...catch` 可捕获
+- 修复 WebGL `resolution` 变化后纹理 / FBO / delta 未同步重建、双缓冲自读导致的白屏、dpr 变化链路、fixed 背景定位与滚动联动、WebGL 上下文丢失恢复、图片跨域加载时机等问题
+- 图片 `crossOrigin` 默认值由 `no-cors` 改为 `anonymous`（破坏性：未返回 CORS 响应头的跨域图片将加载失败并回退到默认背景）
+- **破坏性变更**：`Ripples.get()` 返回值类型改为 `DataWithParameters[T] | null`，销毁后返回 `null`，调用方需判空
 
 ## 1.1.1 (2026-10-18)
 

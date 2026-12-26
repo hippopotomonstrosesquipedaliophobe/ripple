@@ -52,6 +52,9 @@ const rippleOption: RipplesOptions = {
 /** 渲染涟漪 */
 const ripple = new Ripples(canvasElement, rippleOption);
 
+ripple.ready(()=> {
+
+    // 请等待 ripple 初始化完成，默认下面是 ripple.initialized === true 后执行
 
 ripple.raindropsFall(); // 随机手动触发一个雨滴
 ripple.pause(); // 暂停涟漪
@@ -59,12 +62,30 @@ ripple.play(); // 播放涟漪
 ripple.changePlayingState(); // 切换状态
 ripple.set('rippleOptionKey', value); // 更新原始涟漪状态
 
-...
+});
 
+
+...
 
 /** 在移除 canvas 或父级 div 元素节点前请先注销涟漪 */
 ripple.destroy();
 ```
+
+> > 注意：
+>
+> 1. 当前默认使用 `new Ripple(canvas, options)` 加载是非同步的，如果需要同步加载，请使用 `new Ripple(canvas, options).init()` 或 `Ripple.syncBuild(canvas, options)` 构建
+>
+> 2. 非同步加载，请确保加载后（在调用初始化后约 20 帧）在进行操作，提前设置值可能缓存执行，但尽量不要这样做
+>
+> 3. 调用 `ripple.initStep()` 仅会提前一帧执行，当连续多次（20 次以上）调用则等同与一次调用 `ripple.init()` 强制同步初始化
+>
+> 4. 分布加载期间可以设置新值将被缓存，在初始化后将使用新值
+>
+> 5. 使用 `Ripples.stepBuild(canvas, options)` 等同于 `new Ripple(canvas, options)`，且当作语法糖
+>
+> 6. 实例销毁后，再调用 `ripple.get(property)` 将返回 `null`
+>
+> 7. 执行分布加载，可通过 `ripple.ready.then(( )=> { /** 这里肯定是执行完毕了 */ })`
 
 ## 默认值使用
 

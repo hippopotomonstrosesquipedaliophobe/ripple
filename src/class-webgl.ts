@@ -6,7 +6,7 @@
  * @copyright 2026 ©️ MrMudBean
  * @since 2026-01-22 02:44
  * @version 2.0.0-alpha.0
- * @lastModified 2026-12-21 17:09
+ * @lastModified 2026-12-26 11:42
  */
 
 import { isNull, isZero } from '@vvi/is';
@@ -69,6 +69,8 @@ export class RippleGl {
   /** 着色器列表，用于后面的注销程序 */
   shaderList: WebGLShader[] = [];
 
+  /** 是否已经初始化了 */
+  initialized: boolean = false;
   /** 是否已经完成了注销 */
   disposed: boolean = false;
 
@@ -103,21 +105,17 @@ export class RippleGl {
     private readonly element: ElementEnvironment,
     private readonly p: P,
   ) {
-    const gl = (this.gl = this.element.gl);
+    this.gl = this.element.gl;
     if (dun) {
       this.p.tag();
     }
+    this.initDataStream = this.initDataStream.bind(this);
+    this.initDropProgram = this.initDropProgram.bind(this);
+    this.initUpdateProgram = this.initUpdateProgram.bind(this);
+    this.initRenderProgram = this.initRenderProgram.bind(this);
+    this.initTexture = this.initTexture.bind(this);
     this.contextLostHandler = this.onContextLost.bind(this);
     this.contextRestoredHandler = this.onContextRestored.bind(this);
-    this.element.canvas.addEventListener(
-      'webglcontextlost',
-      this.contextLostHandler,
-    );
-    this.element.canvas.addEventListener(
-      'webglcontextrestored',
-      this.contextRestoredHandler,
-    );
-    this.initializeGpuResources();
     if (dun) {
       this.p.tag('webGL 初始化');
     }
@@ -130,6 +128,24 @@ export class RippleGl {
    * 必须按同样顺序重建 FBO、纹理、program、buffer、GL 状态并重新绑定背景图。
    */
   private initializeGpuResources() {
+    if (dun) {
+      this.p.tag();
+    }
+    this.initDataStream();
+    this.initDropProgram();
+    this.initUpdateProgram();
+    this.initRenderProgram();
+    this.initTexture();
+    if (dun) {
+      this.p.tag('绑定纹理');
+      this.p.tag('初始化资源');
+    }
+  }
+
+  /**
+   * ## 初始化前
+   */
+  initDataStream() {
     const gl = this.gl;
     const { resolution } = this.options;
     const { config } = this.element;
@@ -160,22 +176,44 @@ export class RippleGl {
       new Float32Array([-1, -1, +1, -1, +1, +1, -1, +1]),
       gl.STATIC_DRAW,
     );
+  }
 
+  /**
+   * ## 初始化滴落着色器
+   */
+  initDropProgram() {
     /** 往波纹高度场注入水滴 */
     this.dropProgram = this.createProgram(
       vertexShader,
       dropProgramFragmentSource,
     );
+  }
+
+  /**
+   * ## 初始化更新着色器
+   */
+  initUpdateProgram() {
     /** 推进波动方程一帧 */
     this.updateProgram = this.createProgram(
       vertexShader,
       updateProgramFragmentSource,
     );
+  }
+  /**
+   * ## 初始化渲染着色器
+   */
+  initRenderProgram() {
     /** 把背景纹理和水波合成到屏幕 */
     this.renderProgram = this.createProgram(
       renderVertexSource,
       renderProgramFragmentSource,
     );
+  }
+  /**
+   * ## 初始化纹理
+   */
+  initTexture() {
+    const { gl } = this;
     /**
      * ### [指定了 uniform 变量的值](https://developer.mozilla.org/zh-CN/docs/Web/API/WebGLRenderingContext/uniform)
      *
@@ -194,8 +232,16 @@ export class RippleGl {
     // 设置颜色的混合方式
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
     this.bindImage();
+    this.element.canvas.addEventListener(
+      'webglcontextlost',
+      this.contextLostHandler,
+    );
+    this.element.canvas.addEventListener(
+      'webglcontextrestored',
+      this.contextRestoredHandler,
+    );
+    this.initialized = true;
   }
-
   /**
    * ## 上下文丢失
    *
@@ -229,14 +275,6 @@ export class RippleGl {
     if (dun) {
       dog.warn('WebGL 上下文已恢复，GPU 资源重建完成');
     }
-  }
-
-  /**
-   * ## 分布初始化
-   * 该方法仅用于在初始化构建时调用
-   */
-  step() {
-    return this;
   }
 
   /**
